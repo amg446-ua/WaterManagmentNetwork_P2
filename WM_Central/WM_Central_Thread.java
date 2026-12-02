@@ -36,6 +36,7 @@ public class WM_Central_Thread extends Thread {
     private Socket skCliente;
     private String broker;
     private SecretKey claveSesion = null;
+    private String idEstacion = null;
 
     // Mapa para almacenar los latches de espera por ID de estación
     public static ConcurrentHashMap<String, CountDownLatch> estacionesPendientesActivacion = new ConcurrentHashMap<>();
@@ -68,7 +69,9 @@ public class WM_Central_Thread extends Thread {
             try{
                 return desencriptarTextoAES(claveSesion, Cadena);
             }catch(Exception e){
-                System.out.println("Mensaje no descifrable (clave incorrecta)");
+                String motivo = "Mensaje no descifrable (clave incorrecta)";
+                System.out.println(motivo);
+                WM_Central.registrarErrores("SEGURIDAD", idEstacion, "WM_Central_Thread", skCliente.getInetAddress().getHostAddress(), motivo);
                 return null;
             }
         }
@@ -381,6 +384,7 @@ public class WM_Central_Thread extends Thread {
         SecretKey clave = claveSesion_estacion.get(estacion_id);
         if(clave == null){
             System.out.println("[WM_Central] Orden no enviada: " + estacion_id + " no tiene clave de sesión");
+            WM_Central.registrarErrores("ERROR", estacion_id, "WM_Central_Thread", "", "Orden " + orden + " no enviada: sin clave de sesión");
             return false;
         }
         try{
@@ -389,7 +393,9 @@ public class WM_Central_Thread extends Thread {
             producer.flush();
             return true;
         }catch (Exception e) {
-            System.out.println("[WM_Central] Error cifrando la orden: " + e.getMessage());
+            String motivo = "[WM_Central] Error cifrando la orden:";
+            System.out.println(motivo + " " + e.getMessage());
+            WM_Central.registrarErrores("ERROR", estacion_id, "WM_Central_Thread", " ", motivo);
             return false;
         }
     }
@@ -484,7 +490,8 @@ public class WM_Central_Thread extends Thread {
         try {
             producer = new KafkaProducer<>(producerProps);
         } catch (Exception e) {
-            System.err.println("[WM_Central] Imposible conectar con Kafka: " + e.getMessage());
+            String motivo = "[WM_Central] Imposible conectar con Kafka:";
+            System.err.println(motivo + " " + e.getMessage());
         }
 
 
@@ -495,6 +502,7 @@ public class WM_Central_Thread extends Thread {
             if(!validarCadena(partes)){
                 respuesta = "STATUS#ERROR#Formato de trama invalido";
                 System.out.println("Trama invalida recibida: " + Cadena);
+                WM_Central.registrarErrores("SEGURIDAD", null, "WM_Central_Thread", skCliente.getInetAddress().getHostAddress(), "Trama de registro con formato inválido");
                 this.escribirSocket(skCliente, respuesta);
                 skCliente.close();
                 return;
@@ -506,6 +514,8 @@ public class WM_Central_Thread extends Thread {
                 credencial = partes[2];
                 clave_publica = partes[3];
 
+                this.idEstacion = id_estacion;
+
                 byte[] c_publica = Base64.getDecoder().decode(clave_publica);
 
                 // Validación de la credencial
@@ -514,6 +524,7 @@ public class WM_Central_Thread extends Thread {
 
                     if(estado == null || !(estado.equals("DESCONECTADA") || estacionesRevocadas.contains(id_estacion))){
                         respuesta = "STATUS#ERROR#El aspersor ya estaba conectado";
+                        WM_Central.registrarErrores("SEGURIDAD", idEstacion, "WM_Central_Thread", skCliente.getInetAddress().getHostAddress(), "El aspersor ya estaba conectado");
                         this.escribirSocket(skCliente, respuesta); 
                         skCliente.close();
                         return;
@@ -590,7 +601,9 @@ public class WM_Central_Thread extends Thread {
                             String[] partesAlerta = this.splitear(Cadena);
                             // Trama esperada = ALERT#id#FUGA
                             if(partesAlerta[2].equals("FUGA")){
-                                System.out.println("ALERTA DE FUGA Estación: " + id_estacion);
+                                String motivo = "ALERTA DE FUGA Estación:";
+                                System.out.println(motivo + " " + id_estacion);
+                                WM_Central.registrarErrores("OPERACION", idEstacion, "WM_Central_Thread", skCliente.getInetAddress().getHostAddress(), motivo);
                                 updateConexion_BBDD("FUGA", id_estacion);
                                 String id_operario = getOperarioActual(id_estacion);
                                 if (id_operario != null) {
@@ -616,7 +629,9 @@ public class WM_Central_Thread extends Thread {
                         }
                     }
                 }else{
-                    System.err.println("Credenciales incorrectas. No se ha podido registrar");
+                    String motivo = "Credenciales incorrectas. No se ha podido registrar";
+                    WM_Central.registrarErrores("SEGURIDAD",  idEstacion, "WM_Central_Thread", skCliente.getInetAddress().getHostAddress(), motivo);
+                    System.err.println(motivo);
                     respuesta = "STATUS#ERROR#Credenciales inválidas";
                     this.escribirSocket(skCliente, respuesta);
                     skCliente.close();
