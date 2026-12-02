@@ -68,6 +68,67 @@ public class WM_Central{
         }
     }
 
+    public static void createErroresTable(){
+        String url = WM_Central_Thread.URL_BD;
+        String sql = "CREATE TABLE IF NOT EXISTS errores (" +
+        "id INTEGER PRIMARY KEY AUTOINCREMENT, " +
+        "fecha TEXT DEFAULT (datetime('now', 'localtime')), " + 
+        "tipo TEXT, origen TEXT, estacion_id TEXT, ip TEXT, detalle TEXT)";
+
+        try(var conn = DriverManager.getConnection(url); var stmt = conn.createStatement()){
+            stmt.execute(sql);
+            System.out.println("Tabla erroes lista");
+        }catch(SQLException e){
+            System.err.println("Error creando tabla: " + e.getMessage());
+        }
+    }
+
+    public static void createWMWTable(){
+        String url = WM_Central_Thread.URL_BD;
+        String sql = "CREATE TABLE IF NOT EXISTS wmw_mensajes (" +
+        "id INTEGER PRIMARY KEY AUTOINCREMENT, " +
+        "fecha TEXT DEFAULT (datetime('now', 'localtime')), " + 
+        "tipo TEXT, estacion_id TEXT, detalle TEXT)";
+
+        try(var conn = DriverManager.getConnection(url); var stmt = conn.createStatement()){
+            stmt.execute(sql);
+            System.out.println("Tabla mensajes_wmw lista");
+        }catch(SQLException e){
+            System.err.println("Error creando tabla: " + e.getMessage());
+        }
+    }
+
+    public static void registrarErrores(String tipo, String estacion_id, String origen, String ip, String detalle){
+        String url = WM_Central_Thread.URL_BD;
+        String sql = "INSERT INTO errores (tipo, estacion_id, origen, ip, detalle) VALUES (?, ?, ?, ?, ?)";
+
+        try(var conn = DriverManager.getConnection(url); var pstmt = conn.prepareStatement(sql)){
+            pstmt.setString(1, tipo);
+            pstmt.setString(2, estacion_id);
+            pstmt.setString(3, origen);
+            pstmt.setString(4, ip);
+            pstmt.setString(5, detalle);
+            pstmt.executeUpdate();
+        }catch(SQLException e){
+            System.err.println("Error insertando los valores en la tabla errores: " + e.getMessage());
+        }
+    }
+
+    public static void registrarMensajes_WMW(String tipo, String estacion_id, String ip, String detalle){
+        String url = WM_Central_Thread.URL_BD;
+        String sql = "INSERT INTO wmw_mensajes (tipo, estacion_id ip, detalle) VALUES (?, ?, ?, ?, ?,)";
+
+        try(var conn = DriverManager.getConnection(url); var pstmt = conn.prepareStatement(sql)){
+            pstmt.setString(1, tipo);
+            pstmt.setString(2, estacion_id);
+            pstmt.setString(3, ip);
+            pstmt.setString(4, detalle);
+            pstmt.executeUpdate();
+        }catch(SQLException e){
+            System.err.println("Error insertando los valores en la tabla wmw_mensajes: " + e.getMessage());
+        }
+    }
+
     public static void insertartOperarios(){
         String url = WM_Central_Thread.URL_BD;
         String sql = "INSERT OR IGNORE INTO operarios (id, nombre) VALUES (?, ?)";
@@ -96,6 +157,7 @@ public class WM_Central{
             System.err.println("ERROR insertando datos " + e.getMessage());
         }
     }
+
 
     public static void insertarDatosPrueba(){
         String url = WM_Central_Thread.URL_BD;
@@ -182,6 +244,8 @@ public class WM_Central{
             createOperatorTable();
             insertartOperarios();
             createTableClima();
+            createErroresTable();
+            createWMWTable();
 
             ServerSocket skServidor = new ServerSocket(Integer.parseInt(puerto_Servidor));
             System.out.println("Escucho el puerto " + puerto_Servidor);
