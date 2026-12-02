@@ -30,4 +30,10 @@ He pensado en ponerlo todo dentro de la función 'enviar_utf' Simplificamos las 
 
 Para el menú de WM_W, he pensado en hacer dos hilos diferentes, porque deberá ejecutarse las llamadas a la api mientras atiende al menú. He creado dos funciones diferentes que las llamarán diferentes hilos
 
+Son TODOS los errores de central y sus hilos son los que se mostrarán por el front?
+
+Un ejemplo, en la clase leeSocket: el error que muestra el catch es el que debería guardar para que muestre el front?
+
+Lo que voy a crear es una tabla nueva para errores y otro para mensajes WM_W. Cada mensaje de error o de WM_W que se mande se almacenará en sus respectivas bases de datos. Luego mediante API_Central recopilará los mensajes para cuando lo llame Front
+
 https://www.datacamp.com/es/tutorial/making-http-requests-in-python
