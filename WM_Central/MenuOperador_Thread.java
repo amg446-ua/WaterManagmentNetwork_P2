@@ -2,6 +2,7 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Properties;
 
@@ -39,6 +40,7 @@ public class MenuOperador_Thread extends Thread {
                     System.out.println("1) Bloquear una WS");
                     System.out.println("2) Activar una WS");
                     System.out.println("3) Iniciar riego en una WS");
+                    System.out.println("4) Revocar clave");
                     System.out.print("Opción: ");
                     String opcion = sc.nextLine();
 
@@ -47,10 +49,13 @@ public class MenuOperador_Thread extends Thread {
                         String id = sc.nextLine();
                         
                         if(id.equals("TODAS")){
-                            String mensaje = "TODAS#BLOQUEAR";
+                            //String mensaje = "TODAS#BLOQUEAR";
+                            /*
                             producer.send(new ProducerRecord<>("ordenes-central", mensaje));
                             producer.flush();
-                            System.out.println("[WM_Central] Orden de bloqueo enviada a TODAS las estaciones");
+                            */
+                            int n = WM_Central_Thread.enviarOrdenATodas(producer, "BLOQUEAR");
+                            System.out.println("[WM_Central] Orden de bloqueo enviada a "+ n + " las estaciones");
 
                         } else if (WM_Central_Thread.buscarEstadoID_BBDD(id) == null) {
                             System.out.println("[WM_Central] ERROR: la estación " + id + " no existe en la BBDD");
@@ -59,10 +64,15 @@ public class MenuOperador_Thread extends Thread {
                             System.out.println("[WM_Central] ERROR: la estación " + id + " está DESACTIVADA");
 
                         } else {
+                            /*
                             String mensaje = id + "#BLOQUEAR";
                             producer.send(new ProducerRecord<>("ordenes-central", mensaje));
                             producer.flush();
                             System.out.println("[WM_Central] Orden de bloqueo enviada a " + id);
+                            */
+                            if (WM_Central_Thread.enviarOrden(producer, id, "BLOQUEAR")) {
+                                System.out.println("[WM_Central] Orden de bloqueo enviada a " + id);
+                            }
                         }
                     }
                     else if(opcion.equals("2")){
@@ -71,7 +81,7 @@ public class MenuOperador_Thread extends Thread {
 
                         if(id.equals("TODAS")){
                             // Obtenemos todas las estaciones de la BBDD que pueden ser activadas
-                            List<String> estacionesValidas = WM_Central_Thread.obtenerEstacionesActivables(); // O la lógica que tengas para listar IDs
+                            List<String> estacionesValidas = new ArrayList<>(WM_Central_Thread.claveSesion_estacion.keySet());
 
                             if (estacionesValidas == null || estacionesValidas.isEmpty()) {
                                 System.out.println("[WM_Central] No hay estaciones disponibles para activar.");
@@ -84,10 +94,13 @@ public class MenuOperador_Thread extends Thread {
                                     WM_Central_Thread.estacionesPendientesActivacion.put(estId, latchMasivo);
                                 }
 
-                                String mensaje = "TODAS#ACTIVAR";
+                                //String mensaje = "TODAS#ACTIVAR";
+                                /*
                                 producer.send(new ProducerRecord<>("ordenes-central", mensaje));
                                 producer.flush();
-                                System.out.println("[WM_Central] Orden de activación enviada a TODAS las estaciones");
+                                */
+                                int n = WM_Central_Thread.enviarOrdenATodas(producer, "ACTIVAR");
+                                System.out.println("[WM_Central] Orden de activación enviada a " + n + " las estaciones");
 
                                 try {
                                     // Esperamos a que TODAS respondan o salte el timeout global (ej. 5 o 6 segundos para dar margen)
@@ -115,31 +128,28 @@ public class MenuOperador_Thread extends Thread {
                             System.out.println("[WM_Central] ERROR: la estación " + id + " está DESACTIVADA");
 
                         } else {
-
-                            // Creamos y registramos el Latch de sincronización para esta estación específica
                             CountDownLatch latch = new CountDownLatch(1);
                             WM_Central_Thread.estacionesPendientesActivacion.put(id, latch);
 
-                            String mensaje = id + "#ACTIVAR";
-                            producer.send(new ProducerRecord<>("ordenes-central", mensaje));
-                            producer.flush();
-                            System.out.println("[WM_Central] Orden de activación enviada a " + id);
-
-                            try {
-                                //Esperamos la confirmación por socket con un timeout de 4 segundos
-                                boolean recibido = latch.await(4, TimeUnit.SECONDS);
-
-                                if (!recibido) {
-                                    System.out.println("[WM_Central] ERROR: la estación " + id + " no respondió a la orden de activación. Puede estar desconectada.");
-                                } else {
-                                    System.out.println("[WM_Central] Estación " + id + " confirmada y activa correctamente.");
-                                }
-                            } catch (InterruptedException e) {
-                                System.err.println("[WM_Central] Espera interrumpida para la estación " + id);
-                                Thread.currentThread().interrupt();
-                            } finally {
-                                // Limpiamos el mapa para evitar fugas de memoria
+                            if (!WM_Central_Thread.enviarOrden(producer, id, "ACTIVAR")) {
                                 WM_Central_Thread.estacionesPendientesActivacion.remove(id);
+                            } else {
+                                System.out.println("[WM_Central] Orden de activación enviada a " + id);
+
+                                try {
+                                    boolean recibido = latch.await(4, TimeUnit.SECONDS);
+
+                                    if (!recibido) {
+                                        System.out.println("[WM_Central] ERROR: la estación " + id + " no respondió a la orden de activación. Puede estar desconectada.");
+                                    } else {
+                                        System.out.println("[WM_Central] Estación " + id + " confirmada y activa correctamente.");
+                                    }
+                                } catch (InterruptedException e) {
+                                    System.err.println("[WM_Central] Espera interrumpida para la estación " + id);
+                                    Thread.currentThread().interrupt();
+                                } finally {
+                                    WM_Central_Thread.estacionesPendientesActivacion.remove(id);
+                                }
                             }
                         }
                     }
@@ -148,20 +158,40 @@ public class MenuOperador_Thread extends Thread {
                         String id = sc.nextLine();
 
                         if(id.equals("TODAS")){
-                            String mensaje = "TODAS#INICIAR_RIEGO";
+                            //String mensaje = "TODAS#INICIAR_RIEGO";
+                            /*
                             producer.send(new ProducerRecord<>("ordenes-central", mensaje));
                             producer.flush();
-                            System.out.println("[WM_Central] Orden de iniciar riego enviada a TODAS las estaciones");
+                            */
+                            
+                            int n = WM_Central_Thread.enviarOrdenATodas(producer, "INICIAR_RIEGO");
+                            System.out.println("[WM_Central] Orden de iniciar riego enviada a " + n + " las estaciones");
 
                         } else if (WM_Central_Thread.buscarEstadoID_BBDD(id) == null) {
                             System.out.println("[WM_Central] ERROR: la estación " + id + " no existe en la BBDD.");
                         } else if(WM_Central_Thread.buscarEstadoID_BBDD(id).equals("DESACTIVADA")){
                             System.out.println("[WM_Central] ERROR: la estación " + id + " está DESACTIVADA");
                         } else {
+                            /*
                             String mensaje = id + "#INICIAR_RIEGO";
                             producer.send(new ProducerRecord<>("ordenes-central", mensaje));
                             producer.flush();
                             System.out.println("[WM_Central] Orden de inicio de riego enviada a " + id);
+                            */
+                            if (WM_Central_Thread.enviarOrden(producer, id, "INICIAR_RIEGO")) {
+                                System.out.println("[WM_Central] Orden de inicio de riego enviada a " + id);
+                            }
+                        }
+                    }
+                    else if(opcion.equals("4")){
+                        System.out.println("ID de la estación a restaurar: ");
+                        String id = sc.nextLine();
+
+                        if (WM_Central_Thread.buscarEstadoID_BBDD(id) == null) {
+                            System.out.println("[WM_Central] ERROR: la estación " + id + " no existe en la BBDD.");
+                        } else {
+                            WM_Central_Thread.revocarClaves(id);
+                            System.out.println("[WM_Central] Claves de " + id + " restauradas. La estación queda FUERA_DE_SERVICIO hasta que se reautentique.");
                         }
                     }
                     else{

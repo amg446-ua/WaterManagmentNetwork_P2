@@ -18,17 +18,25 @@ def guardar_estacion(id_estacion, ubicacion, direccion, credencial):
         return False
     finally:
         conexion.close()
+        
+def obtener_estaciones():
+    conexion = sqlite3.connect(DB_PATH)
+    
+    filas = conexion.execute("SELECT id, estado, operario_actual, ubicacion, direccion FROM aspersores").fetchall()
+    conexion.close()
+    
+    return [{"id":fila[0], "estado":fila[1], "operario_actual":fila[2], "ubicacion":fila[3], "direccion":fila[4]} for fila in filas]
 
 def obtener_estacion(id_estacion):
     conexion = sqlite3.connect(DB_PATH)
     
-    fila = conexion.execute("SELECT id, ubicacion, direccion FROM aspersores"
+    fila = conexion.execute("SELECT id, estado, ubicacion, direccion FROM aspersores"
                             " WHERE id = ? AND credencial_hash IS NOT NULL", (id_estacion,)).fetchone()
     conexion.close()
     if fila is None:
         return None
 
-    return {"id": fila[0], "ubicacion": fila[1], "direccion": fila[2]}
+    return {"id": fila[0], "estado": fila[1],"ubicacion": fila[2], "direccion": fila[3]}
 
 def obtener_credencial(id_estacion):
     conexion = sqlite3.connect(DB_PATH)
@@ -45,5 +53,38 @@ def borrar_estacion(id_estacion):
     conexion = sqlite3.connect(DB_PATH)
     
     conexion.execute("DELETE FROM aspersores WHERE id = ?", (id_estacion,))
+    conexion.commit()
+    conexion.close()
+
+
+def obtener_operarios():
+    conexion = sqlite3.connect(DB_PATH)
+    filas = conexion.execute(
+        "SELECT o.id, o.nombre, a.id "
+        "FROM operarios o LEFT JOIN aspersores a ON a.operario_actual = o.id").fetchall()
+    conexion.close()
+    return [{"id": f[0], "nombre": f[1], "estado": "REGANDO" if f[2] else "LIBRE", "estacion_actual": f[2]} for f in filas]
+
+
+def obtener_riegos():
+    conexion = sqlite3.connect(DB_PATH)
+    filas = conexion.execute("SELECT id, operario_actual, caudal_actual, volumen_actual FROM aspersores WHERE estado = ?",  ("REGANDO",)).fetchall()
+    conexion.close()
+    
+    return [{"estacion": f[0], "operario": f[1], "caudal_actual": f[2], "volumen_actual": f[3]} for f in filas]
+
+# CLIMA
+def obtener_clima():
+    conexion = sqlite3.connect(DB_PATH)
+    filas = conexion.execute("SELECT id, ciudad, descripcion, alerta, temperatura FROM clima").fetchall()
+    conexion.close()
+    
+    return [{"id": fila[0], "ciudad": fila[1], "descripcion": fila[2], "alerta": bool(fila[3]), "temperatura": fila[4]} for fila in filas]
+
+def guardar_clima(id, ciudad, descripcion, alerta, temperatura):
+    conexion = sqlite3.connect(DB_PATH, timeout=10)
+    
+    conexion.execute("INSERT OR REPLACE INTO clima (id, ciudad, descripcion, alerta, temperatura) VALUES (?, ?, ?, ?, ?)",
+                    (id, ciudad, descripcion, alerta, temperatura))
     conexion.commit()
     conexion.close()

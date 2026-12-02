@@ -13,6 +13,8 @@ import java.util.Collections;
 import java.util.Arrays;
 import java.util.Properties;
 
+import javax.crypto.*;
+
 public class KafkaConsumer_Thread extends Thread{
 
     private String broker;
@@ -46,10 +48,32 @@ public class KafkaConsumer_Thread extends Thread{
                 while (true) {
                     ConsumerRecords<String, String> registros = consumer.poll(Duration.ofMillis(1000));
                     for (ConsumerRecord<String, String> registro : registros) {
-                        String mensaje = registro.value();
-                        String topic = registro.topic();
+                        String idClave = registro.key();
+                        if (idClave == null) {
+                            continue;
+                        }
+
+                        SecretKey claveSesion = WM_Central_Thread.claveSesion_estacion.get(idClave);
+                        if (claveSesion == null) {
+                            System.out.println("[WM_Central] Mensaje de Kafka descartado: no hay clave de sesión para " + idClave);
+                            continue;
+                        }
+
+                        String mensaje;
+                        try {
+                            mensaje = WM_Central_Thread.desencriptarTextoAES(claveSesion, registro.value());
+                        } catch (Exception e) {
+                            System.out.println("[WM_Central] Mensaje de Kafka no se puede descifrar (" + idClave + ")");
+                            continue;
+                        }
                         String[] partes = mensaje.split("#");
-                        
+
+                        // El id dentro del mensaje debe coincidir con la clave con la que se descifró
+                        if (partes.length < 2 || !partes[1].equals(idClave)) {
+                            System.out.println("[WM_Central] Mensaje descartado: el id del mensaje no coincide con su clave");
+                            continue;
+                        }
+
                         String tipo = partes[0];
                         if (tipo.equals("DATOS")) {
                             String id_estacion = partes[1];
@@ -68,8 +92,10 @@ public class KafkaConsumer_Thread extends Thread{
 
                             if(motivo.equals("BLOQUEO")){
                                 WM_Central_Thread.updateConexion_BBDD("FUERA_DE_SERVICIO", id_estacion);
-                            } else {
-                                WM_Central_Thread.updateConexion_BBDD("DISPONIBLE", id_estacion);
+                            } 
+                            else {
+                                WM_Central_Thread.finalizarRiego(producer, id_estacion);
+                                //WM_Central_Thread.updateConexion_BBDD("DISPONIBLE", id_estacion);
                             }
 
                             if(motivo.equals("NORMAL"))

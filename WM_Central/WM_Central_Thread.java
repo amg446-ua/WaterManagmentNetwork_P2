@@ -1,9 +1,11 @@
 import java.lang.Exception;
 import java.net.Socket;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyFactory;
 import java.security.NoSuchAlgorithmException;
 import java.security.PublicKey;
+import java.security.SecureRandom;
 import java.security.spec.MGF1ParameterSpec;
 import java.security.spec.X509EncodedKeySpec;
 import java.sql.Connection;
@@ -22,6 +24,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import javax.crypto.*;
+import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.OAEPParameterSpec;
 import javax.crypto.spec.PSource;
 //import javax.swing.text.AsyncBoxView.ChildLocator;
@@ -32,12 +35,16 @@ public class WM_Central_Thread extends Thread {
 
     private Socket skCliente;
     private String broker;
+    private SecretKey claveSesion = null;
 
     // Mapa para almacenar los latches de espera por ID de estación
     public static ConcurrentHashMap<String, CountDownLatch> estacionesPendientesActivacion = new ConcurrentHashMap<>();
 
     // Asociar a cada estación su clave privada
     public static ConcurrentHashMap<String, SecretKey> claveSesion_estacion = new ConcurrentHashMap<>();
+
+    public static ConcurrentHashMap<String, WM_Central_Thread> hilosEstacion = new ConcurrentHashMap<>();
+    public static Set<String> estacionesRevocadas = ConcurrentHashMap.newKeySet();
 
     public static final String URL_BD = "jdbc:sqlite:" + System.getenv().getOrDefault("DB_PATH", "/app/data/WM.db");
     public WM_Central_Thread(Socket skCliente, String broker) {
@@ -54,13 +61,25 @@ public class WM_Central_Thread extends Thread {
             return null;
         }catch(Exception e){
             System.out.println("Error" + e.toString());
+            return null;
         }
 
+        if (claveSesion != null){
+            try{
+                return desencriptarTextoAES(claveSesion, Cadena);
+            }catch(Exception e){
+                System.out.println("Mensaje no descifrable (clave incorrecta)");
+                return null;
+            }
+        }
         return Cadena;
     }
 
     public void escribirSocket(Socket skCliente, String respuesta){
         try{
+            if (claveSesion != null){
+                respuesta = encriptarTextoAES(claveSesion, respuesta);
+            }
             OutputStream aux = skCliente.getOutputStream();
             DataOutputStream flujo = new DataOutputStream(aux);
             flujo.writeUTF(respuesta);
@@ -325,6 +344,129 @@ public class WM_Central_Thread extends Thread {
         return Base64.getEncoder().encodeToString(cipher.doFinal(claveSesion));
     }
 
+
+    /*
+        Descifrar mensaje cifrado con AES-GCM pasado por socket desde Monitor
+    */
+    public static String desencriptarTextoAES(SecretKey claveSesion, String texto) throws Exception{
+        byte[] datos = Base64.getDecoder().decode(texto);
+        byte[] nonce = Arrays.copyOfRange(datos, 0, 12);
+        byte[] cifrado = Arrays.copyOfRange(datos, 12, datos.length);
+        Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+        cipher.init( Cipher.DECRYPT_MODE,
+                claveSesion,
+                new GCMParameterSpec( 128, nonce ));
+        byte[] plainBytes = cipher.doFinal(cifrado);
+        return new String(plainBytes, StandardCharsets.UTF_8);
+    }
+
+    /*
+        Encriptar mensaje con clave de sesión para pasarlo a Monitor
+    */
+    public static String encriptarTextoAES(SecretKey claveSesion, String texto) throws Exception{
+        byte[] nonce = new byte[12];
+        new SecureRandom().nextBytes(nonce); // Rellenamos arreglo de bytes con datos criptográficos seguros
+        Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+        cipher.init(Cipher.ENCRYPT_MODE, claveSesion, new GCMParameterSpec(128, nonce));
+
+        byte[] cipherText = cipher.doFinal(texto.getBytes(StandardCharsets.UTF_8));
+        ByteBuffer buffer = ByteBuffer.allocate(nonce.length + cipherText.length); // nonce + texto cifrado (que en GCM ya incluye la etiqueta de autenticación al final)
+        buffer.put(nonce);
+        buffer.put(cipherText);
+
+        return Base64.getEncoder().encodeToString(buffer.array());
+    }
+    
+    public static boolean enviarOrden(KafkaProducer<String, String> producer, String estacion_id, String orden){
+        SecretKey clave = claveSesion_estacion.get(estacion_id);
+        if(clave == null){
+            System.out.println("[WM_Central] Orden no enviada: " + estacion_id + " no tiene clave de sesión");
+            return false;
+        }
+        try{
+            String texto_cifrado = encriptarTextoAES(clave, estacion_id + "#" + orden);
+            producer.send(new ProducerRecord<>("ordenes-central", estacion_id, texto_cifrado));
+            producer.flush();
+            return true;
+        }catch (Exception e) {
+            System.out.println("[WM_Central] Error cifrando la orden: " + e.getMessage());
+            return false;
+        }
+    }
+
+    public static int enviarOrdenATodas(KafkaProducer<String, String> producer, String orden){
+        int enviadas = 0;
+        for(String id : claveSesion_estacion.keySet()){
+            if(enviarOrden(producer, id, orden))
+                enviadas++;
+        }
+        return enviadas;
+    }
+
+    public static void revocarClaves(String estacion_id){
+        estacionesRevocadas.add(estacion_id);
+        claveSesion_estacion.remove(estacion_id);
+
+        updateConexion_BBDD("FUERA_DE_SERVICIO", estacion_id);
+
+        WM_Central_Thread hilo = hilosEstacion.get(estacion_id);
+        if(hilo != null){
+            hilo.cerrarPorRevocacion();
+        }
+    }
+
+    public void cerrarPorRevocacion(){
+        try{
+            escribirSocket(skCliente, "STATUS#REVOCADA");
+            claveSesion = null;
+            skCliente.close();
+        }catch(Exception e){
+            System.out.println("Error cerrando la conexión: " + e.getMessage());
+        }
+    }
+
+    public static final Set<String> estacionesConAlertaClima = ConcurrentHashMap.newKeySet(); // Alerta de ahora
+    public static final Set<String> estacionesParadasPorClima = ConcurrentHashMap.newKeySet(); // Se paró por clima
+
+    public static synchronized void alertaClima(KafkaProducer<String, String> producer, String estacion_id){
+        estacionesConAlertaClima.add(estacion_id);
+        String estado = buscarEstadoID_BBDD(estacion_id);
+
+        if("REGANDO".equals(estado)){
+            System.out.println("[WM_CENTRAL] La estación: " + estacion_id + " está regando. Se parará cuando finalice");
+        }
+        else if("DISPONIBLE".equals(estado)){
+            updateConexion_BBDD("FUERA_DE_SERVICIO", estacion_id);
+            estacionesParadasPorClima.add(estacion_id);
+            enviarOrden(producer, estacion_id, "BLOQUEAR");
+            System.out.println("[WM_Central] La estación: " + estacion_id + " ha sido parada por el clima (FUERA_DE_SERVICIO)");
+        }
+    }
+
+    public static synchronized void finalizarRiego(KafkaProducer<String, String> producer, String estacion_id){
+        if(estacionesConAlertaClima.contains(estacion_id)){
+            updateConexion_BBDD("FUERA_DE_SERVICIO", estacion_id);
+            estacionesParadasPorClima.add(estacion_id);
+            enviarOrden(producer, estacion_id, "BLOQUEAR");
+            System.out.println("[WM_Central] La estación: " + estacion_id + " ha sido parada por el clima (FUERA_DE_SERVICIO)");
+        } else{
+            updateConexion_BBDD("DISPONIBLE", estacion_id);
+        }
+        
+    }
+
+    public static synchronized void cancelarAlertaClima(KafkaProducer<String, String> producer, String estacion_id){
+        estacionesConAlertaClima.remove(estacion_id);
+
+        if(estacionesParadasPorClima.remove(estacion_id) && !estacionesRevocadas.contains(estacion_id) 
+            && "FUERA_DE_SERVICIO".equals(buscarEstadoID_BBDD(estacion_id))){
+            
+            updateConexion_BBDD("DISPONIBLE", estacion_id);
+            enviarOrden(producer, estacion_id, "ACTIVAR");
+            System.out.println("[WM_Central] La estación: " + estacion_id + " ha sido restaurada (DISPONIBLE)");
+        }
+    }
+
     public void run(){
         String Cadena = "";
         String respuesta = "";
@@ -348,7 +490,6 @@ public class WM_Central_Thread extends Thread {
 
         try{
             Cadena = this.leeSocket(skCliente, Cadena);
-
             String[] partes = this.splitear(Cadena);
 
             if(!validarCadena(partes)){
@@ -371,12 +512,14 @@ public class WM_Central_Thread extends Thread {
                 if(validarEstacion(id_estacion, credencial)){
                     String estado = buscarEstadoID_BBDD(partes[1]);
 
-                    if(estado == null || !estado.equals("DESCONECTADA")){
+                    if(estado == null || !(estado.equals("DESCONECTADA") || estacionesRevocadas.contains(id_estacion))){
                         respuesta = "STATUS#ERROR#El aspersor ya estaba conectado";
                         this.escribirSocket(skCliente, respuesta); 
                         skCliente.close();
                         return;
                     }
+                    estacionesRevocadas.remove(id_estacion);
+
                     String ubicacion = getUbicacionWS(id_estacion);
                     String direccion = getDireccionWS(id_estacion);
                     System.out.println(registro + " ID_ESTACION: " + id_estacion + ", UBICACIÓN: " + ubicacion);
@@ -384,14 +527,18 @@ public class WM_Central_Thread extends Thread {
                     /*
                     Generar la clave del cifrado simétrico y cifrarlo para mandarlo a Monitor
                     */
-                    SecretKey claveSesion = generarClaveAES();
+                    SecretKey clave = generarClaveAES();
                     PublicKey publicaMonitor = KeyFactory.getInstance("RSA").generatePublic(new X509EncodedKeySpec(c_publica));
-                    String claveCifrada = cifrarConClavePublica(publicaMonitor, claveSesion.getEncoded());
+                    String claveCifrada = cifrarConClavePublica(publicaMonitor, clave.getEncoded());
                     
-                    claveSesion_estacion.put(id_estacion, claveSesion);
+                    claveSesion_estacion.put(id_estacion, clave);
+                    hilosEstacion.put(id_estacion, this);
 
                     respuesta = "STATUS#OK#" + claveCifrada;
                     escribirSocket(skCliente, respuesta);
+
+                    claveSesion = clave;  
+                    
                     WM_Central_Thread.actualizarUbicacion(id_estacion, direccion, ubicacion);
                     //estado = "DISPONIBLE";
                     //updateConexion_BBDD(estado, id_estacion);
@@ -400,15 +547,19 @@ public class WM_Central_Thread extends Thread {
                         Cadena = "";
                         Cadena = this.leeSocket(skCliente, Cadena);
                         System.out.println("Cadena: " + Cadena);
+                        
                         if(Cadena == null || Cadena.isEmpty()) {
                             System.out.println("La estación " + id_estacion + " se ha desconectado.");
 
                             String estadoAnterior = buscarEstadoID_BBDD(id_estacion);
                             String operarioAnterior = getOperarioActual(id_estacion);
-
-                            updateConexion_BBDD("DESCONECTADA", id_estacion);
+                            
+                            if (!estacionesRevocadas.contains(id_estacion)){
+                                updateConexion_BBDD("DESCONECTADA", id_estacion);
+                            }
                             resetearWS(id_estacion);
                             claveSesion_estacion.remove(id_estacion);
+                            hilosEstacion.remove(id_estacion, this);
                             if("REGANDO".equals(estadoAnterior) && operarioAnterior != null){
                                 setOperarioActual(id_estacion, operarioAnterior);
                             }

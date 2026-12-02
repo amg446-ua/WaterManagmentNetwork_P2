@@ -98,8 +98,7 @@ public class KafkaPeticiones_Thread extends Thread{
 
                             WM_Central_Thread.setOperarioActual(id_estacion, id_operario);
 
-                            String orden = id_estacion + "#INICIAR_RIEGO";
-                            producer.send(new ProducerRecord<>("ordenes-central", orden));
+                            WM_Central_Thread.enviarOrden(producer, id_estacion, "INICIAR_RIEGO");
 
                             System.out.println("[WM_Central] Autorizado. Orden enviada a " + id_estacion);
                         }

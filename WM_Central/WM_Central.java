@@ -1,5 +1,6 @@
 import java.net.*;
 import java.util.*;
+import java.sql.Driver;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 
@@ -34,6 +35,24 @@ public class WM_Central{
             }
         }
     }
+
+    public static void createTableClima(){
+        String url = WM_Central_Thread.URL_BD;
+        String sql = "CREATE TABLE IF NOT EXISTS clima ( " + 
+        "id TEXT PRIMARY KEY, " +
+        "ciudad TEXT, " +
+        "descripcion TEXT, " + 
+        "alerta INTEGER DEFAULT 0, " +
+        "temperatura REAL)";
+
+        try(var conn = DriverManager.getConnection(url); var stmt = conn.createStatement()){
+            stmt.execute(sql);
+            System.out.println("Tabla clima lista");
+        }catch(SQLException e){
+            System.err.println("Error creando tabla clima: " + e.getMessage());
+        }
+    }
+
 
     public static void createOperatorTable(){
         String url = WM_Central_Thread.URL_BD;
@@ -162,6 +181,7 @@ public class WM_Central{
 
             createOperatorTable();
             insertartOperarios();
+            createTableClima();
 
             ServerSocket skServidor = new ServerSocket(Integer.parseInt(puerto_Servidor));
             System.out.println("Escucho el puerto " + puerto_Servidor);
@@ -169,6 +189,7 @@ public class WM_Central{
             new KafkaConsumer_Thread(broker).start();
             new KafkaPeticiones_Thread(broker).start();
             new MenuOperador_Thread(broker).start();
+            new KafkaAlertas_Thread(broker).start();
 
             for(;;){
                 Socket skCliente = skServidor.accept();

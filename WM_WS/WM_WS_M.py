@@ -9,7 +9,8 @@ from kafka.errors import NoBrokersAvailable, KafkaError
 import os
 import requests
 from  requests.exceptions import RequestException
-from crypto import autenticacion_estacion, descencriptar_clave_sesion
+from crypto import autenticacion_estacion, descencriptar_clave_sesion, encriptar_text, descencriptar_text
+import hashlib
 
 FORMAT = "utf-8"
 HEADER = 1024
@@ -23,25 +24,51 @@ orden_pendiente = None
 bloq = False
 bloqueada = False
 claveSesion = None
+revocada = False
+evento_reautenticar = threading.Event()
 
 def enviar_utf(sock, texto):
+    clave = claveSesion
+    if clave is not None and sock is sock_central:
+        texto = encriptar_text(texto, clave)
     datos = texto.encode(FORMAT)
     header = struct.pack('>H', len(datos))
     sock.sendall(header + datos)
 
+def recibir_exacto(sock, n):
+    datos = b""
+    while len(datos) < n:
+        trozo = sock.recv(n - len(datos))
+        if not trozo:
+            return None          # conexión cerrada
+        datos += trozo
+    return datos
+
 def recibir_utf(sock):
-    header = sock.recv(2)
-    if not header:
+    header = recibir_exacto(sock, 2)
+    
+    if header is None:
         return ""
     longitud = struct.unpack('>H', header)[0]
-    datos = sock.recv(longitud)
-    return datos.decode(FORMAT)
-
+    datos = recibir_exacto(sock, longitud)
+    if datos is None:
+        return ""
+    texto = datos.decode(FORMAT)
+    
+    clave = claveSesion
+    if clave is not None and sock is sock_central:
+        texto = descencriptar_text(texto, clave)
+    return texto
 
 def hilo_cliente_central(estacion_id, credencial, ADDR):
-    global sock_central, claveSesion
+    global sock_central, claveSesion, revocada
     
     while True:
+        if revocada:
+            print("[WM_WS_M] Claves revocadas por central. Escribe 'r'/'R' para su reautenticación.")
+            evento_reautenticar.wait()
+            evento_reautenticar.clear()
+            revocada = False
         try:
             cliente = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
 
@@ -54,12 +81,14 @@ def hilo_cliente_central(estacion_id, credencial, ADDR):
             enviar_utf(cliente, trama)
             respuesta = recibir_utf(cliente)
             print("Recibo del Servidor: ", respuesta)
-
+                
             if respuesta.startswith("STATUS#OK"):
                 # Obtenemos la clave de sesión y la desencriptamos
                 claveSesion = descencriptar_clave_sesion(clave_privada, respuesta.split("#")[2])
                 print("Clave de sesión recibida: ", len(claveSesion), " bytes")
+                print("Huella:", hashlib.sha256(claveSesion).hexdigest()[:8])
                 print("[WM_WS_M] Validación correcta en Central. Manteniendo conexión con [WM_Central]")
+                
                 sock_central = cliente
 
                 # Si el Engine ya estaba conectado, reanunciamos su estado a Central
@@ -72,6 +101,10 @@ def hilo_cliente_central(estacion_id, credencial, ADDR):
                 while True:
                     mensaje = recibir_utf(cliente)
                     print(f"Mensaje: {mensaje}")
+                    if mensaje == "STATUS#REVOCADA":
+                        print("[WM_WS_M] Central ha revocado las claves de esta estación.")
+                        revocada = True
+                        break
                     if not mensaje:
                         print("[WM_WS_M] Conexión cerrada por Central")
                         break
@@ -90,13 +123,31 @@ def hilo_cliente_central(estacion_id, credencial, ADDR):
             claveSesion = None
             time.sleep(3)
 
+def menu_monitor():
+    while True:
+        opcion = input().strip().lower()
+        if opcion == "r":
+            if revocada:
+                evento_reautenticar.set()
+            else:
+                print("[WM_WS_M] No hace falta, sigues con la clave")
+
 def splitear(mensaje):
     tramos = mensaje.split("#")
     return tramos
 
+def enviar_kafka_cifrado(mensaje, estacion_id):
+    clave = claveSesion
+    
+    if claveSesion is None:
+        print("[WM_WS_M] No hay clave de sesión. No se puede enviar a Central")
+        return
+    text_encript = encriptar_text(mensaje, clave)
+    producer_kafka.send('eventos-riego', value=text_encript.encode(FORMAT), key=estacion_id.encode(FORMAT))
+    producer_kafka.flush()
 
 def atender_engine(conn, MENSAJE):
-    global producer_kafka, orden_pendiente, bloq
+    global producer_kafka, orden_pendiente, bloq, claveSesion
     try:    
         while True:
             if orden_pendiente:
@@ -141,8 +192,8 @@ def atender_engine(conn, MENSAJE):
                     tramo = splitear(MENSAJE)
                     tipo = "DATOS"
                     mensaje_kafka = f"{tipo}#{tramo[1]}#{caudal}#{volumen}"
-                    producer_kafka.send('eventos-riego', value=mensaje_kafka.encode(FORMAT), key=tramo[1].encode(FORMAT))
-                    producer_kafka.flush()
+                    enviar_kafka_cifrado(mensaje_kafka, tramo[1])
+                    
 
                 elif len(trama) > 1 and trama[1] == "FIN":
                     volumen_total = trama[2]
@@ -151,22 +202,21 @@ def atender_engine(conn, MENSAJE):
                     if bloq:
                         tipo = "FIN"
                         mensaje_kafka = f"{tipo}#{tramo[1]}#{volumen_total}#BLOQUEO"
-                        producer_kafka.send('eventos-riego', value=mensaje_kafka.encode(FORMAT), key=tramo[1].encode(FORMAT))
-                        producer_kafka.flush()
+                        enviar_kafka_cifrado(mensaje_kafka, tramo[1])                        
                         bloq = False
                     else:
                         tipo = "FIN"
                         mensaje_kafka = f"{tipo}#{tramo[1]}#{volumen_total}#NORMAL"
-                        producer_kafka.send('eventos-riego', value=mensaje_kafka.encode(FORMAT), key=tramo[1].encode(FORMAT))
-                        producer_kafka.flush()
+                        enviar_kafka_cifrado(mensaje_kafka, tramo[1])
 
             time.sleep(1)
     except (OSError, ConnectionError) as e:
-        print(f"Respuesta: {respuesta}")
+        #print(f"Respuesta: {respuesta}")
         print(f"Error en la conexión con el Engine: {e}")
         tramo = splitear(MENSAJE)
         mensaje = "ALERT#"+tramo[1]+"#FUGA"
-        enviar_utf(sock_central, mensaje)
+        if sock_central:
+            enviar_utf(sock_central, mensaje)
     finally:
         conn.close();
         print("Conexión cerrada con [WM_WS_E]")
@@ -210,6 +260,7 @@ def escuchar_ordenes(MENSAJE):
     print(f"[WM_WS_M] Escuchando órdenes de Central para {mi_id}...")
 
     for mensaje in consumer_ordenes:
+        """
         valor = mensaje.value.decode(FORMAT)
         partes = valor.split("#")
 
@@ -224,6 +275,35 @@ def escuchar_ordenes(MENSAJE):
         if mi_id != id_estacion and id_estacion != "TODAS":
             consumer_ordenes.commit()
             continue
+        """
+        if mensaje.key:
+            id_clave = mensaje.key.decode(FORMAT)
+        else:
+            id_clave = None
+        
+        if id_clave != mi_id:
+            consumer_ordenes.commit()
+            continue
+        
+        clave = claveSesion
+        
+        if clave is None:
+            print("[WM_WS_M] Orden descartada no hay clave de sesión")
+            consumer_ordenes.commit()
+            continue
+        try:
+            valor = descencriptar_text(mensaje.value.decode(FORMAT), clave)
+        except Exception:
+            print("[WM_WS_M] Orden descartada: no se pudo descifrar.")
+            consumer_ordenes.commit()
+            continue
+        
+        partes = valor.split("#")
+        if len(partes) < 2 or partes[0] != mi_id:
+            consumer_ordenes.commit()
+            continue
+        
+        orden = partes[1]
         
         print(f"[WM_WS_M] Orden recibida de Central: {orden}")
 
@@ -415,6 +495,9 @@ def main():
             
         t_ordenes = threading.Thread(target=escuchar_ordenes, args=(MENSAJE,))
         t_ordenes.start()
+
+        t_menu = threading.Thread(target=menu_monitor, daemon=True)
+        t_menu.start()
 
         try:
             t_client.join()

@@ -26,6 +26,8 @@ Pero la semilla en este caso donde está? No entiendo muy bien el parámetro MGF
 
 Ya tengo la clave de sesión codificada, ahora debo mandarla al monitor no?
 
+He pensado en ponerlo todo dentro de la función 'enviar_utf' Simplificamos las cosas. Tendríamos que poner un condicional donde si existe la variable global claveSesion, es decir, no es None, y que compruebe que está comunicándose con Central para encriptarla con el cifrado simetrico
 
+Para el menú de WM_W, he pensado en hacer dos hilos diferentes, porque deberá ejecutarse las llamadas a la api mientras atiende al menú. He creado dos funciones diferentes que las llamarán diferentes hilos
 
 https://www.datacamp.com/es/tutorial/making-http-requests-in-python
