@@ -22,10 +22,10 @@ def guardar_estacion(id_estacion, ubicacion, direccion, credencial):
 def obtener_estaciones():
     conexion = sqlite3.connect(DB_PATH)
     
-    filas = conexion.execute("SELECT id, estado, operario_actual, ubicacion, direccion FROM aspersores").fetchall()
+    filas = conexion.execute("SELECT id, estado, operario_actual, ubicacion, direccion, credencial_hash FROM aspersores").fetchall()
     conexion.close()
     
-    return [{"id":fila[0], "estado":fila[1], "operario_actual":fila[2], "ubicacion":fila[3], "direccion":fila[4]} for fila in filas]
+    return [{"id":fila[0], "estado":fila[1], "operario_actual":fila[2], "ubicacion":fila[3], "direccion":fila[4], "registrada": bool(fila[5]), "token": bool(fila[5])} for fila in filas]
 
 def obtener_estacion(id_estacion):
     conexion = sqlite3.connect(DB_PATH)
