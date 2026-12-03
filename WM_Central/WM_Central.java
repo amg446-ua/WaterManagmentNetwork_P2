@@ -68,16 +68,17 @@ public class WM_Central{
         }
     }
 
-    public static void createErroresTable(){
+    public static void createAuditoriaTable(){
         String url = WM_Central_Thread.URL_BD;
-        String sql = "CREATE TABLE IF NOT EXISTS errores (" +
+        String sql = "CREATE TABLE IF NOT EXISTS auditoria (" +
         "id INTEGER PRIMARY KEY AUTOINCREMENT, " +
         "fecha TEXT DEFAULT (datetime('now', 'localtime')), " + 
-        "tipo TEXT, origen TEXT, estacion_id TEXT, ip TEXT, detalle TEXT)";
+        "tipo TEXT, origen TEXT, estacion_id TEXT, ip TEXT, detalle TEXT" + 
+        "accion TEXT DEFAULT 'ERROR', resultado TEXT DEFAULT 'ERROR', operario_id TEXT)";
 
         try(var conn = DriverManager.getConnection(url); var stmt = conn.createStatement()){
             stmt.execute(sql);
-            System.out.println("Tabla erroes lista");
+            System.out.println("Tabla auditoria lista");
         }catch(SQLException e){
             System.err.println("Error creando tabla: " + e.getMessage());
         }
@@ -100,7 +101,7 @@ public class WM_Central{
 
     public static void registrarErrores(String tipo, String estacion_id, String origen, String ip, String detalle){
         String url = WM_Central_Thread.URL_BD;
-        String sql = "INSERT INTO errores (tipo, estacion_id, origen, ip, detalle) VALUES (?, ?, ?, ?, ?)";
+        String sql = "INSERT INTO auditoria (tipo, estacion_id, origen, ip, detalle) VALUES (?, ?, ?, ?, ?)";
 
         try(var conn = DriverManager.getConnection(url); var pstmt = conn.prepareStatement(sql)){
             pstmt.setString(1, tipo);
@@ -243,7 +244,7 @@ public class WM_Central{
             createOperatorTable();
             insertartOperarios();
             createTableClima();
-            createErroresTable();
+            createAuditoriaTable();
             createWMWTable();
 
             ServerSocket skServidor = new ServerSocket(Integer.parseInt(puerto_Servidor));
