@@ -52,6 +52,7 @@ public class KafkaPeticiones_Thread extends Thread{
 
                         if (partes.length < 2) {
                             System.out.println("[WM_Central] Petición mal formada: " + mensaje);
+                            WM_Central.registrarErrores("ERROR",  null, "KafkaPeticiones_Thread", " ", "Petición mal formada");
                             continue;
                         }
 
@@ -62,6 +63,7 @@ public class KafkaPeticiones_Thread extends Thread{
 
                         if(!WM_Central_Thread.validarOperator(id_operario)){
                             System.err.println("[WM_Central] denegado operario: " + id_operario + "estacion -> "+ id_estacion);
+                            WM_Central.registrarErrores("ERROR",  id_estacion, "KafkaPeticiones_Thread", " ", "Denegado operario: " + id_operario + " estacion -> "+ id_estacion);
                             String respuesta = id_operario + "#" + id_estacion + "#DENEGADO#Operario no registrado";
                             producer.send(new ProducerRecord<>("respuestas-riego", respuesta));
                             producer.flush();
@@ -84,11 +86,13 @@ public class KafkaPeticiones_Thread extends Thread{
                         
                         if (estado == null) {
                             String respuesta = id_operario + "#" + id_estacion + "#DENEGADO#Estación no registrada";
+                            WM_Central.registrarErrores("ERROR",  id_estacion, "KafkaPeticiones_Thread", " ", "Petición denegada de " + id_operario + ": estación no registrada");
                             producer.send(new ProducerRecord<>("respuestas-riego", respuesta));
                             System.out.println("[WM_Central] Denegado: estación no existe.");
 
                         } else if (!estado.equals("DISPONIBLE")) {
                             String respuesta = id_operario + "#" + id_estacion + "#DENEGADO#Estación no disponible (" + estado + ")";
+                            WM_Central.registrarErrores("ERROR",  id_estacion, "KafkaPeticiones_Thread", " ", "Petición denegada de " + id_operario + ": estación no disponible (" + estado + ")");
                             producer.send(new ProducerRecord<>("respuestas-riego", respuesta));
                             System.out.println("[WM_Central] Denegado: estación en estado " + estado);
 

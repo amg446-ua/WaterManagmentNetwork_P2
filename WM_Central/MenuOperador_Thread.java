@@ -59,9 +59,11 @@ public class MenuOperador_Thread extends Thread {
 
                         } else if (WM_Central_Thread.buscarEstadoID_BBDD(id) == null) {
                             System.out.println("[WM_Central] ERROR: la estación " + id + " no existe en la BBDD");
+                            WM_Central.registrarErrores("ERROR",  id, "MenuOperador_Thread", " ", "La estación " + id + " no existe en la BBDD");
 
                         } else if(WM_Central_Thread.buscarEstadoID_BBDD(id).equals("DESACTIVADA")){
                             System.out.println("[WM_Central] ERROR: la estación " + id + " está DESACTIVADA");
+                            WM_Central.registrarErrores("ERROR",  id, "MenuOperador_Thread", " ", "La estación " + id + " está DESACTIVADA");
 
                         } else {
                             /*
@@ -84,7 +86,8 @@ public class MenuOperador_Thread extends Thread {
                             List<String> estacionesValidas = new ArrayList<>(WM_Central_Thread.claveSesion_estacion.keySet());
 
                             if (estacionesValidas == null || estacionesValidas.isEmpty()) {
-                                System.out.println("[WM_Central] No hay estaciones disponibles para activar.");
+                                System.out.println("[WM_Central] No hay estaciones disponibles para activar");
+                                WM_Central.registrarErrores("ERROR",  id, "MenuOperador_Thread", " ", "No hay estaciones disponibles para activar");
                             } else {
                                 int totalEstaciones = estacionesValidas.size();
                                 CountDownLatch latchMasivo = new CountDownLatch(totalEstaciones);
@@ -122,10 +125,12 @@ public class MenuOperador_Thread extends Thread {
                                 }
                             }
                         } else if (WM_Central_Thread.buscarEstadoID_BBDD(id) == null) {
-                            System.out.println("[WM_Central] ERROR: la estación " + id + " no existe en la BBDD.");
+                            System.out.println("[WM_Central] ERROR: la estación " + id + " no existe en la BBDD");
+                            WM_Central.registrarErrores("ERROR",  id, "MenuOperador_Thread", " ", "La estación " + id + " no existe en la BBDD");
 
                         } else if(WM_Central_Thread.buscarEstadoID_BBDD(id).equals("DESACTIVADA")){
                             System.out.println("[WM_Central] ERROR: la estación " + id + " está DESACTIVADA");
+                            WM_Central.registrarErrores("ERROR",  id, "MenuOperador_Thread", " ", "La estación " + id + " está DESACTIVADA");
 
                         } else {
                             CountDownLatch latch = new CountDownLatch(1);
@@ -141,6 +146,7 @@ public class MenuOperador_Thread extends Thread {
 
                                     if (!recibido) {
                                         System.out.println("[WM_Central] ERROR: la estación " + id + " no respondió a la orden de activación. Puede estar desconectada.");
+                                        WM_Central.registrarErrores("ERROR",  id, "MenuOperador_Thread", " ", "La estación " + id + " no respondió a la orden de activación.");
                                     } else {
                                         System.out.println("[WM_Central] Estación " + id + " confirmada y activa correctamente.");
                                     }
@@ -169,8 +175,11 @@ public class MenuOperador_Thread extends Thread {
 
                         } else if (WM_Central_Thread.buscarEstadoID_BBDD(id) == null) {
                             System.out.println("[WM_Central] ERROR: la estación " + id + " no existe en la BBDD.");
+                            WM_Central.registrarErrores("ERROR",  id, "MenuOperador_Thread", " ", "La estación " + id + " no existe en la BBDD");
+                            
                         } else if(WM_Central_Thread.buscarEstadoID_BBDD(id).equals("DESACTIVADA")){
                             System.out.println("[WM_Central] ERROR: la estación " + id + " está DESACTIVADA");
+                            WM_Central.registrarErrores("ERROR",  id, "MenuOperador_Thread", " ", "La estación " + id + " está DESACTIVADA");
                         } else {
                             /*
                             String mensaje = id + "#INICIAR_RIEGO";
@@ -189,6 +198,7 @@ public class MenuOperador_Thread extends Thread {
 
                         if (WM_Central_Thread.buscarEstadoID_BBDD(id) == null) {
                             System.out.println("[WM_Central] ERROR: la estación " + id + " no existe en la BBDD.");
+                            WM_Central.registrarErrores("ERROR",  id, "MenuOperador_Thread", " ", "La estación " + id + " no existe en la BBDD");
                         } else {
                             WM_Central_Thread.revocarClaves(id);
                             System.out.println("[WM_Central] Claves de " + id + " restauradas. La estación queda FUERA_DE_SERVICIO hasta que se reautentique.");

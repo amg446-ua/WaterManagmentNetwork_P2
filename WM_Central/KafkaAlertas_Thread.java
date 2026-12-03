@@ -7,6 +7,7 @@ import org.apache.kafka.clients.producer.ProducerConfig;
 import org.apache.kafka.common.serialization.StringDeserializer;
 import org.apache.kafka.common.serialization.StringSerializer;
 
+
 import java.time.Duration;
 import java.util.Collections;
 import java.util.Properties;
@@ -37,6 +38,7 @@ public class KafkaAlertas_Thread extends Thread{
                 producerProps.put(ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, StringSerializer.class.getName());
                 KafkaProducer<String, String> producer = new KafkaProducer<>(producerProps);
 
+
                 System.out.println("[WM_Central] Escuchando 'alertas-clima'");
 
                 while(true){
@@ -44,13 +46,14 @@ public class KafkaAlertas_Thread extends Thread{
 
                     for(ConsumerRecord<String, String> registro : registros){
                         String[] partes = registro.value().split("#", 3);
-
+                        String id_estacion = partes[0];
                         if(partes.length < 2){
                             System.out.println("[WM_Central] La alerta ha sido mal formada: " + registro.value());
+                            WM_Central.registrarErrores("ERROR",  id_estacion, "KafkaAlertas_Thread", " ", "La alerta ha sido mal formada");
                             continue;
                         }
 
-                        String id_estacion = partes[0];
+                        //String id_estacion = partes[0];
                         String accion = partes[1];
                         String motivo = partes[2];
 
@@ -64,6 +67,7 @@ public class KafkaAlertas_Thread extends Thread{
                         }
                         else {
                             System.out.println("[WM_Central] Alerta desconocida: " + accion);
+                            WM_Central.registrarErrores("ERROR", id_estacion, "KafkaAlertas_Thread", " ", "Acción de alerta desconocida: " + accion);
                         }
                     }
                 }

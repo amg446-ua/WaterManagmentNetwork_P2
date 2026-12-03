@@ -8,6 +8,7 @@ import org.apache.kafka.clients.producer.ProducerRecord;
 import org.apache.kafka.common.serialization.StringDeserializer;
 import org.apache.kafka.common.serialization.StringSerializer;
 
+
 import java.time.Duration;
 import java.util.Collections;
 import java.util.Arrays;
@@ -24,6 +25,8 @@ public class KafkaConsumer_Thread extends Thread{
     }
 
     public void run() {
+
+
         while(true){
             try{
                 Properties props = new Properties();
@@ -56,6 +59,7 @@ public class KafkaConsumer_Thread extends Thread{
                         SecretKey claveSesion = WM_Central_Thread.claveSesion_estacion.get(idClave);
                         if (claveSesion == null) {
                             System.out.println("[WM_Central] Mensaje de Kafka descartado: no hay clave de sesión para " + idClave);
+                            WM_Central.registrarErrores("SEGURIDAD",  idClave, "KafkaConsumer_Thread", " ", "[WM_Central] Mensaje de Kafka descartado: no hay clave de sesión");
                             continue;
                         }
 
@@ -64,6 +68,7 @@ public class KafkaConsumer_Thread extends Thread{
                             mensaje = WM_Central_Thread.desencriptarTextoAES(claveSesion, registro.value());
                         } catch (Exception e) {
                             System.out.println("[WM_Central] Mensaje de Kafka no se puede descifrar (" + idClave + ")");
+                            WM_Central.registrarErrores("SEGURIDAD",  idClave, "KafkaConsumer_Thread", " ", "Mensaje de Kafka no se puede descifrar");
                             continue;
                         }
                         String[] partes = mensaje.split("#");
@@ -71,6 +76,7 @@ public class KafkaConsumer_Thread extends Thread{
                         // El id dentro del mensaje debe coincidir con la clave con la que se descifró
                         if (partes.length < 2 || !partes[1].equals(idClave)) {
                             System.out.println("[WM_Central] Mensaje descartado: el id del mensaje no coincide con su clave");
+                            WM_Central.registrarErrores("SEGURIDAD", idClave, "KafkaConsumer_Thread", " ", "Mensaje descartado: el id del mensaje no coincide con su clave");
                             continue;
                         }
 
@@ -87,7 +93,7 @@ public class KafkaConsumer_Thread extends Thread{
                             String id_estacion = partes[1];
                             String volumen_total = partes[2];
                             String motivo = partes[3];
-
+                        
                             String id_operario = WM_Central_Thread.getOperarioActual(id_estacion);
 
                             if(motivo.equals("BLOQUEO")){
@@ -115,7 +121,7 @@ public class KafkaConsumer_Thread extends Thread{
                     consumer.commitSync(); 
                 }
             } catch (Exception e) {
-                System.err.println("[WM_Central] Imposible conectar con Kafka: " + e.getMessage() + ". Reintentando en 3 s...");
+                System.err.println("[WM_Central] Imposible conectar con Kafka: " + e.getMessage() + ". Reintentando en 3 s");
                 try { Thread.sleep(3000); } catch (InterruptedException ie) { Thread.currentThread().interrupt(); }
             }
         }
