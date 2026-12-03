@@ -88,3 +88,9 @@ def guardar_clima(id, ciudad, descripcion, alerta, temperatura):
                     (id, ciudad, descripcion, alerta, temperatura))
     conexion.commit()
     conexion.close()
+    
+def guardar_mensaje_wmw(tipo, estacion_id, detalle):
+    conexion = sqlite3.connect(DB_PATH, timeout=10)
+    conexion.execute("INSERT INTO wmw_mensajes (tipo, estacion_id, detalle) VALUES (?, ?, ?)", (tipo, estacion_id, detalle))
+    conexion.commit()
+    conexion.close()

@@ -12,6 +12,12 @@ estado_alertas = {}  # Estado de alerta para llevar seguimiento de cuando cambia
 
 lock_fichero = threading.RLock()
 
+def enviar_mensajeWMW(tipo, estacion_id, detalle):
+    try:
+        requests.post(f"{API_CENTRAL}/wmw/mensajes", json={"tipo": tipo, "estacion_id": estacion_id, "detalle": detalle}, timeout=3)
+    except Exception:
+        pass
+
 def fichero_estaciones():
     response = requests.get(f"{API_CENTRAL}/estaciones", timeout=3)
     
@@ -73,6 +79,7 @@ def notificar_alerta(estacion_id, activa, motivo):
     
     if response.status_code == 404:
         print(f"[WM_W] {estacion_id} no existe en Central")
+        enviar_mensajeWMW("ERROR", estacion_id, f"{estacion_id} no existe en Central")
         return
     
     response.raise_for_status()
@@ -83,7 +90,7 @@ def actualizar_clima(estacion_id, ciudad, temperatura, clima, alerta):
         requests.put(f"{API_CENTRAL}/estaciones/{estacion_id}/clima", 
                     json={"ciudad": ciudad, "temperatura": temperatura, "descripcion": clima, "alerta": alerta}, timeout=3)
     except Exception as e:
-        print("[WM_W] No se  ha podido actualizar el clima en el envío a la API: {e}")
+        print(f"[WM_W] No se  ha podido actualizar el clima en el envío a la API: {e}")
         
         
 def atender_api():
@@ -107,6 +114,7 @@ def atender_api():
             if estacion_id not in registradas:
                 if estacion_id not in ignoradas:
                     print(f"[WM_W] {estacion_id} no está registrada en Central")
+                    enviar_mensajeWMW("ERROR", estacion_id, f"{estacion_id} no está registrada en Central")
                     ignoradas.add(estacion_id)
                 continue
             try:
@@ -150,6 +158,7 @@ def menu():
             response = requests.get(f"{API_CENTRAL}/estaciones/{estacion_id}", timeout=3)
             if response.status_code == 404:
                 print(f"La estación: {estacion_id} no existe")
+                enviar_mensajeWMW("ERROR", estacion_id, f"La estación: {estacion_id} no existe")
                 continue
             response.raise_for_status()
         except Exception as e:
@@ -167,11 +176,12 @@ def menu():
             obtener_clima(ciudad_nueva)
         except Exception:
             print(f"[WM_W] No existe la ciudad en OpenWeather {ciudad_nueva}")
+            enviar_mensajeWMW("ERROR", estacion_id, f"No existe la ciudad en OpenWeather {ciudad_nueva}")
             continue
         
         cambiar_ciudad(estacion_id, ciudad_nueva)
         print(f"[WM_W] {estacion_id} ha cambiado a la ciudad {ciudad_nueva}")
-        
+        enviar_mensajeWMW("CAMBIO_CIUDAD", estacion_id, f"Ciudad cambiada a {ciudad_nueva}")
     
 def main():
     if not API_KEY:

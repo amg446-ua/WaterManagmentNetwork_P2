@@ -114,15 +114,14 @@ public class WM_Central{
         }
     }
 
-    public static void registrarMensajes_WMW(String tipo, String estacion_id, String ip, String detalle){
+    public static void registrarMensajes_WMW(String tipo, String estacion_id, String detalle){
         String url = WM_Central_Thread.URL_BD;
-        String sql = "INSERT INTO wmw_mensajes (tipo, estacion_id ip, detalle) VALUES (?, ?, ?, ?, ?,)";
+        String sql = "INSERT INTO wmw_mensajes (tipo, estacion_id, detalle) VALUES (?, ?, ?)";
 
         try(var conn = DriverManager.getConnection(url); var pstmt = conn.prepareStatement(sql)){
             pstmt.setString(1, tipo);
             pstmt.setString(2, estacion_id);
-            pstmt.setString(3, ip);
-            pstmt.setString(4, detalle);
+            pstmt.setString(3, detalle);
             pstmt.executeUpdate();
         }catch(SQLException e){
             System.err.println("Error insertando los valores en la tabla wmw_mensajes: " + e.getMessage());

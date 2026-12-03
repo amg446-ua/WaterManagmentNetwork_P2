@@ -85,3 +85,14 @@ def guardar_clima(estacion_id, datos: Clima):
         raise HTTPException(status_code=404, detail=f"Estación con id {estacion_id} no encontrada")
     bd.guardar_clima(estacion_id, datos.ciudad, datos.descripcion, datos.alerta, datos.temperatura)
     return {"estacion": estacion_id}
+
+
+class MensajeWMW(BaseModel):
+    tipo: str
+    estacion_id: str = ""
+    detalle: str
+
+@app.post("/wmw/mensajes")
+def post_mensajes_wmw(mensaje: MensajeWMW):
+    bd.guardar_mensaje_wmw(mensaje.tipo, mensaje.estacion_id, mensaje.detalle)
+    return {"ok": True}

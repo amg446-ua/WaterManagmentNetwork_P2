@@ -59,10 +59,12 @@ public class KafkaAlertas_Thread extends Thread{
 
                         if(accion.equals("ALERTA")){
                             System.out.println("[WM_Central] ALERTA CLIMÁTICA en: " + id_estacion + " por " + motivo);
+                            WM_Central.registrarMensajes_WMW("ALERTA", id_estacion, motivo);
                             WM_Central_Thread.alertaClima(producer, id_estacion);
                         }
                         else if(accion.equals("CANCELAR")){
                             System.out.println("[WM_Central] Alerta cancelada en: " + id_estacion);
+                            WM_Central.registrarMensajes_WMW("CANCELACION", id_estacion, "");
                             WM_Central_Thread.cancelarAlertaClima(producer, id_estacion);
                         }
                         else {
