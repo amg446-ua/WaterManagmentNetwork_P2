@@ -96,3 +96,11 @@ class MensajeWMW(BaseModel):
 def post_mensajes_wmw(mensaje: MensajeWMW):
     bd.guardar_mensaje_wmw(mensaje.tipo, mensaje.estacion_id, mensaje.detalle)
     return {"ok": True}
+
+@app.get("/errores")
+def get_errores_central(limite: int = 50):
+    return bd.obtener_errores_central(min(limite, 500))
+
+@app.get("/wmw/mensajes")
+def get_mensajes_wmw(limite: int = 50):
+    return bd.obtener_mensajes_wmw(min(limite, 500))

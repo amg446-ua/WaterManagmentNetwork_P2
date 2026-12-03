@@ -94,3 +94,21 @@ def guardar_mensaje_wmw(tipo, estacion_id, detalle):
     conexion.execute("INSERT INTO wmw_mensajes (tipo, estacion_id, detalle) VALUES (?, ?, ?)", (tipo, estacion_id, detalle))
     conexion.commit()
     conexion.close()
+    
+def obtener_errores_central(limite=50):
+    conexion = sqlite3.connect(DB_PATH)
+    
+    filas = conexion.execute("SELECT id, fecha, tipo, origen, estacion_id, ip, detalle FROM errores ORDER BY id DESC LIMIT ?", (limite,)).fetchall()
+
+    conexion.close()
+    
+    return [{"id": fila[0], "fecha": fila[1], "tipo": fila[2], "origen": fila[3], "estacion_id": fila[4], "ip": fila[5], "detalle": fila[6]} for fila in filas]
+
+def obtener_mensajes_wmw(limite=50):
+    conexion = sqlite3.connect(DB_PATH)
+    
+    filas = conexion.execute("SELECT id, fecha, tipo, estacion_id, detalle FROM wmw_mensajes ORDER BY id DESC LIMIT ?", (limite,)).fetchall()
+
+    conexion.close()
+    
+    return [{"id": fila[0], "fecha": fila[1], "tipo": fila[2], "estacion_id": fila[3], "detalle": fila[4]} for fila in filas]
