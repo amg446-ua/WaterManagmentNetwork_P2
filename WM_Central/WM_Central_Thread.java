@@ -70,8 +70,9 @@ public class WM_Central_Thread extends Thread {
                 return desencriptarTextoAES(claveSesion, Cadena);
             }catch(Exception e){
                 String motivo = "Mensaje no descifrable (clave incorrecta)";
+                WM_Central.registrarAuditoria("SEGURIDAD", "MENSAJE_NO_DESCIFRABLE", "ERROR", "WM_Central_Thread",
+                    idEstacion, null, skCliente.getInetAddress().getHostAddress(), motivo);
                 System.out.println(motivo);
-                WM_Central.registrarErrores("SEGURIDAD", idEstacion, "WM_Central_Thread", skCliente.getInetAddress().getHostAddress(), motivo);
                 return null;
             }
         }
@@ -124,6 +125,7 @@ public class WM_Central_Thread extends Thread {
     }
 
     public static void updateConexion_BBDD(String estado, String id){
+        String anterior = buscarEstadoID_BBDD(id);
         var url = URL_BD;
         var sql = "UPDATE aspersores SET estado = ? WHERE id = ?";
 
@@ -134,6 +136,9 @@ public class WM_Central_Thread extends Thread {
             int filas = pstmt.executeUpdate();
             if (filas == 0) {
                 System.out.println("Aviso: no se actualizó ninguna fila para id=" + id);
+            }else if (anterior != null && !anterior.equals(estado)) {
+                WM_Central.registrarAuditoria("OPERACION", "CAMBIO_ESTADO", "OK", "WM_Central_Thread",
+                    id, null, " ", anterior + " -> " + estado);
             }
 
         }catch (SQLException e) {
@@ -384,18 +389,22 @@ public class WM_Central_Thread extends Thread {
         SecretKey clave = claveSesion_estacion.get(estacion_id);
         if(clave == null){
             System.out.println("[WM_Central] Orden no enviada: " + estacion_id + " no tiene clave de sesión");
-            WM_Central.registrarErrores("ERROR", estacion_id, "WM_Central_Thread", "", "Orden " + orden + " no enviada: sin clave de sesión");
+            WM_Central.registrarAuditoria("ERROR", "ORDEN_ENVIADA", "ERROR", "WM_Central_Thread",
+                estacion_id, null, " ", "Orden " + orden + " no enviada: sin clave de sesión");
             return false;
         }
         try{
             String texto_cifrado = encriptarTextoAES(clave, estacion_id + "#" + orden);
             producer.send(new ProducerRecord<>("ordenes-central", estacion_id, texto_cifrado));
             producer.flush();
+            WM_Central.registrarAuditoria("OPERACION", "ORDEN_ENVIADA", "OK", "WM_Central_Thread",
+                estacion_id, null, " ", "Orden enviada: " + orden);
             return true;
         }catch (Exception e) {
             String motivo = "[WM_Central] Error cifrando la orden:";
             System.out.println(motivo + " " + e.getMessage());
-            WM_Central.registrarErrores("ERROR", estacion_id, "WM_Central_Thread", " ", motivo);
+            WM_Central.registrarAuditoria("ERROR", "ORDEN_ENVIADA", "ERROR", "WM_Central_Thread",
+                estacion_id, null, " ", "Error cifrando la orden " + orden + ": " + e.getMessage());
             return false;
         }
     }
@@ -414,6 +423,8 @@ public class WM_Central_Thread extends Thread {
         claveSesion_estacion.remove(estacion_id);
 
         updateConexion_BBDD("FUERA_DE_SERVICIO", estacion_id);
+        WM_Central.registrarAuditoria("SEGURIDAD", "REVOCACION_CLAVE", "OK", "WM_Central_Thread",
+            estacion_id, null, " ", "Clave de sesión revocada; estación FUERA_DE_SERVICIO");
 
         WM_Central_Thread hilo = hilosEstacion.get(estacion_id);
         if(hilo != null){
@@ -502,7 +513,8 @@ public class WM_Central_Thread extends Thread {
             if(!validarCadena(partes)){
                 respuesta = "STATUS#ERROR#Formato de trama invalido";
                 System.out.println("Trama invalida recibida: " + Cadena);
-                WM_Central.registrarErrores("SEGURIDAD", null, "WM_Central_Thread", skCliente.getInetAddress().getHostAddress(), "Trama de registro con formato inválido");
+                WM_Central.registrarAuditoria("SEGURIDAD", "AUTENTICACION_WS", "ERROR", "WM_Central_Thread",
+                    " ", null, skCliente.getInetAddress().getHostAddress(), "Trama de registro con formato inválido");
                 this.escribirSocket(skCliente, respuesta);
                 skCliente.close();
                 return;
@@ -524,7 +536,8 @@ public class WM_Central_Thread extends Thread {
 
                     if(estado == null || !(estado.equals("DESCONECTADA") || estacionesRevocadas.contains(id_estacion))){
                         respuesta = "STATUS#ERROR#El aspersor ya estaba conectado";
-                        WM_Central.registrarErrores("SEGURIDAD", idEstacion, "WM_Central_Thread", skCliente.getInetAddress().getHostAddress(), "El aspersor ya estaba conectado");
+                        WM_Central.registrarAuditoria("SEGURIDAD", "AUTENTICACION_WS", "ERROR", "WM_Central_Thread",
+                            id_estacion, null, skCliente.getInetAddress().getHostAddress(), "El aspersor ya estaba conectado");
                         this.escribirSocket(skCliente, respuesta); 
                         skCliente.close();
                         return;
@@ -549,7 +562,8 @@ public class WM_Central_Thread extends Thread {
                     escribirSocket(skCliente, respuesta);
 
                     claveSesion = clave;  
-                    
+                    WM_Central.registrarAuditoria("SEGURIDAD", "AUTENTICACION_WS", "OK", "WM_Central_Thread",
+                        id_estacion, null, skCliente.getInetAddress().getHostAddress(), "Estación autenticada y clave de sesión establecida");
                     WM_Central_Thread.actualizarUbicacion(id_estacion, direccion, ubicacion);
                     //estado = "DISPONIBLE";
                     //updateConexion_BBDD(estado, id_estacion);
@@ -557,7 +571,7 @@ public class WM_Central_Thread extends Thread {
                     for(;;){
                         Cadena = "";
                         Cadena = this.leeSocket(skCliente, Cadena);
-                        System.out.println("Cadena: " + Cadena);
+                        // System.out.println("Cadena: " + Cadena);
                         
                         if(Cadena == null || Cadena.isEmpty()) {
                             System.out.println("La estación " + id_estacion + " se ha desconectado.");
@@ -565,6 +579,10 @@ public class WM_Central_Thread extends Thread {
                             String estadoAnterior = buscarEstadoID_BBDD(id_estacion);
                             String operarioAnterior = getOperarioActual(id_estacion);
                             
+                            WM_Central.registrarAuditoria("OPERACION", "DESCONEXION_WS", "OK", "WM_Central_Thread",
+                                id_estacion, operarioAnterior, skCliente.getInetAddress().getHostAddress(),
+                                "Estación desconectada (estado anterior: " + estadoAnterior + ")");
+
                             if (!estacionesRevocadas.contains(id_estacion)){
                                 updateConexion_BBDD("DESCONECTADA", id_estacion);
                             }
@@ -603,9 +621,11 @@ public class WM_Central_Thread extends Thread {
                             if(partesAlerta[2].equals("FUGA")){
                                 String motivo = "ALERTA DE FUGA Estación:";
                                 System.out.println(motivo + " " + id_estacion);
-                                WM_Central.registrarErrores("OPERACION", idEstacion, "WM_Central_Thread", skCliente.getInetAddress().getHostAddress(), motivo);
+                                
                                 updateConexion_BBDD("FUGA", id_estacion);
                                 String id_operario = getOperarioActual(id_estacion);
+                                WM_Central.registrarAuditoria("OPERACION", "FUGA", "ERROR", "WM_Central_Thread",
+                                    id_estacion, id_operario, skCliente.getInetAddress().getHostAddress(), "Alerta de fuga recibida de la estación");
                                 if (id_operario != null) {
                                     String aviso = id_operario + "#" + id_estacion + "#AVERIA: estación fuera de servicio por fuga";
                                     if (producer != null) {
@@ -630,7 +650,8 @@ public class WM_Central_Thread extends Thread {
                     }
                 }else{
                     String motivo = "Credenciales incorrectas. No se ha podido registrar";
-                    WM_Central.registrarErrores("SEGURIDAD",  idEstacion, "WM_Central_Thread", skCliente.getInetAddress().getHostAddress(), motivo);
+                    WM_Central.registrarAuditoria("SEGURIDAD", "AUTENTICACION_WS", "ERROR", "WM_Central_Thread",
+                        id_estacion, null, skCliente.getInetAddress().getHostAddress(), motivo);
                     System.err.println(motivo);
                     respuesta = "STATUS#ERROR#Credenciales inválidas";
                     this.escribirSocket(skCliente, respuesta);

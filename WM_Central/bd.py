@@ -98,11 +98,11 @@ def guardar_mensaje_wmw(tipo, estacion_id, detalle):
 def obtener_errores_central(limite=50):
     conexion = sqlite3.connect(DB_PATH)
     
-    filas = conexion.execute("SELECT id, fecha, tipo, origen, estacion_id, ip, detalle FROM auditoria WHERE resultado = 'ERROR' ORDER BY id DESC LIMIT ?", (limite,)).fetchall()
+    filas = conexion.execute("SELECT id, fecha, tipo, accion, resultado, origen, estacion_id, operario_id, ip, detalle FROM auditoria WHERE resultado = 'ERROR' ORDER BY id DESC LIMIT ?", (limite,)).fetchall()
 
     conexion.close()
     
-    return [{"id": fila[0], "fecha": fila[1], "tipo": fila[2], "origen": fila[3], "estacion_id": fila[4], "ip": fila[5], "detalle": fila[6]} for fila in filas]
+    return [{"id": f[0], "fecha": f[1], "tipo": f[2], "accion": f[3], "resultado": f[4], "origen": f[5], "estacion_id": f[6], "operario_id": f[7], "ip": f[8], "detalle": f[9],} for f in filas]
 
 def obtener_mensajes_wmw(limite=50):
     conexion = sqlite3.connect(DB_PATH)
