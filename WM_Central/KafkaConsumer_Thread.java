@@ -59,7 +59,8 @@ public class KafkaConsumer_Thread extends Thread{
                         SecretKey claveSesion = WM_Central_Thread.claveSesion_estacion.get(idClave);
                         if (claveSesion == null) {
                             System.out.println("[WM_Central] Mensaje de Kafka descartado: no hay clave de sesión para " + idClave);
-                            WM_Central.registrarErrores("SEGURIDAD",  idClave, "KafkaConsumer_Thread", " ", "[WM_Central] Mensaje de Kafka descartado: no hay clave de sesión");
+                            WM_Central.registrarAuditoria("SEGURIDAD", "MENSAJE_KAFKA_DESCARTADO", "ERROR", "KafkaConsumer_Thread",
+                                idClave, null, " ", "Mensajes descartados: la estación no tiene clave de sesión");
                             continue;
                         }
 
@@ -68,7 +69,8 @@ public class KafkaConsumer_Thread extends Thread{
                             mensaje = WM_Central_Thread.desencriptarTextoAES(claveSesion, registro.value());
                         } catch (Exception e) {
                             System.out.println("[WM_Central] Mensaje de Kafka no se puede descifrar (" + idClave + ")");
-                            WM_Central.registrarErrores("SEGURIDAD",  idClave, "KafkaConsumer_Thread", " ", "Mensaje de Kafka no se puede descifrar");
+                            WM_Central.registrarAuditoria("SEGURIDAD", "MENSAJE_KAFKA_DESCARTADO", "ERROR", "KafkaConsumer_Thread",
+                                idClave, null, " ", "Mensaje de Kafka no se puede descifrar (" + idClave + ")");
                             continue;
                         }
                         String[] partes = mensaje.split("#");
@@ -76,7 +78,8 @@ public class KafkaConsumer_Thread extends Thread{
                         // El id dentro del mensaje debe coincidir con la clave con la que se descifró
                         if (partes.length < 2 || !partes[1].equals(idClave)) {
                             System.out.println("[WM_Central] Mensaje descartado: el id del mensaje no coincide con su clave");
-                            WM_Central.registrarErrores("SEGURIDAD", idClave, "KafkaConsumer_Thread", " ", "Mensaje descartado: el id del mensaje no coincide con su clave");
+                            WM_Central.registrarAuditoria("SEGURIDAD", "MENSAJE_KAFKA_DESCARTADO", "ERROR", "KafkaConsumer_Thread",
+                                idClave, null, " ", "Mensaje descartado: el id del mensaje no coincide con su clave");
                             continue;
                         }
 
@@ -88,14 +91,15 @@ public class KafkaConsumer_Thread extends Thread{
                             System.out.println("[WM_Central] " + id_estacion + " regando -> Caudal: " + caudal + " L/min, Volumen: " + volumen + " L");
                             WM_Central_Thread.updateConexion_BBDD("REGANDO", id_estacion);
                             WM_Central_Thread.actualizarCaudalVolumen(id_estacion, caudal, volumen);
-
                         } else if (tipo.equals("FIN")) {
                             String id_estacion = partes[1];
                             String volumen_total = partes[2];
                             String motivo = partes[3];
                         
                             String id_operario = WM_Central_Thread.getOperarioActual(id_estacion);
-
+                            
+                            WM_Central.registrarAuditoria("OPERACION", "FIN_RIEGO", "OK", "KafkaConsumer_Thread",
+                                id_estacion, id_operario, " ", "Volumen total: " + volumen_total +  " L, motivo: " + motivo);
                             if(motivo.equals("BLOQUEO")){
                                 WM_Central_Thread.updateConexion_BBDD("FUERA_DE_SERVICIO", id_estacion);
                             } 
@@ -104,10 +108,12 @@ public class KafkaConsumer_Thread extends Thread{
                                 //WM_Central_Thread.updateConexion_BBDD("DISPONIBLE", id_estacion);
                             }
 
-                            if(motivo.equals("NORMAL"))
+                            if(motivo.equals("NORMAL")){
                                 System.out.println("[WM_Central] " + id_estacion + " ha finalizado el riego. Volumen total: " + volumen_total + " L");
-                            else
+                            }
+                            else{
                                 System.out.println("[WM_Central] " + id_estacion + " ha sido bloqueada. Volumen total: " + volumen_total + " L");
+                            }
                             WM_Central_Thread.setOperarioActual(id_estacion, null);
                             WM_Central_Thread.actualizarCaudalVolumen(id_estacion, 0.0, 0.0);
 
