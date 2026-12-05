@@ -52,7 +52,8 @@ public class KafkaPeticiones_Thread extends Thread{
 
                         if (partes.length < 2) {
                             System.out.println("[WM_Central] Petición mal formada: " + mensaje);
-                            WM_Central.registrarErrores("ERROR",  null, "KafkaPeticiones_Thread", " ", "Petición mal formada");
+                            WM_Central.registrarAuditoria("ERROR", "PETICION_RIEGO", "ERROR", "KafkaPeticiones_Thread",
+                                null, null, " ", "Petición de riego mal formada");
                             continue;
                         }
 
@@ -63,7 +64,8 @@ public class KafkaPeticiones_Thread extends Thread{
 
                         if(!WM_Central_Thread.validarOperator(id_operario)){
                             System.err.println("[WM_Central] denegado operario: " + id_operario + "estacion -> "+ id_estacion);
-                            WM_Central.registrarErrores("ERROR",  id_estacion, "KafkaPeticiones_Thread", " ", "Denegado operario: " + id_operario + " estacion -> "+ id_estacion);
+                            WM_Central.registrarAuditoria("ERROR", "PETICION_RIEGO", "ERROR", "KafkaPeticiones_Thread",
+                                id_estacion, id_operario, " ", "Denegado operario: no registrado");
                             String respuesta = id_operario + "#" + id_estacion + "#DENEGADO#Operario no registrado";
                             producer.send(new ProducerRecord<>("respuestas-riego", respuesta));
                             producer.flush();
@@ -86,20 +88,23 @@ public class KafkaPeticiones_Thread extends Thread{
                         
                         if (estado == null) {
                             String respuesta = id_operario + "#" + id_estacion + "#DENEGADO#Estación no registrada";
-                            WM_Central.registrarErrores("ERROR",  id_estacion, "KafkaPeticiones_Thread", " ", "Petición denegada de " + id_operario + ": estación no registrada");
+                            WM_Central.registrarAuditoria("ERROR", "PETICION_RIEGO", "ERROR", "KafkaPeticiones_Thread",
+                                id_estacion, id_operario, " ", "Estación no registrada");
                             producer.send(new ProducerRecord<>("respuestas-riego", respuesta));
                             System.out.println("[WM_Central] Denegado: estación no existe.");
 
                         } else if (!estado.equals("DISPONIBLE")) {
                             String respuesta = id_operario + "#" + id_estacion + "#DENEGADO#Estación no disponible (" + estado + ")";
-                            WM_Central.registrarErrores("ERROR",  id_estacion, "KafkaPeticiones_Thread", " ", "Petición denegada de " + id_operario + ": estación no disponible (" + estado + ")");
+                            WM_Central.registrarAuditoria("ERROR", "PETICION_RIEGO", "ERROR", "KafkaPeticiones_Thread",
+                                id_estacion, id_operario, " ", "La estación no está disponible: " + estado);
                             producer.send(new ProducerRecord<>("respuestas-riego", respuesta));
                             System.out.println("[WM_Central] Denegado: estación en estado " + estado);
 
                         } else {
                             String respuesta = id_operario + "#" + id_estacion + "#AUTORIZADO";
                             producer.send(new ProducerRecord<>("respuestas-riego", respuesta));
-
+                            WM_Central.registrarAuditoria("OPERACION", "PETICION_RIEGO", "OK", "KafkaPeticiones_Thread",
+                                id_estacion, id_operario, " ", "Riego autorizado");
                             WM_Central_Thread.setOperarioActual(id_estacion, id_operario);
 
                             WM_Central_Thread.enviarOrden(producer, id_estacion, "INICIAR_RIEGO");
