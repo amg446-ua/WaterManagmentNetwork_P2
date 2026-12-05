@@ -49,27 +49,35 @@ public class KafkaAlertas_Thread extends Thread{
                         String id_estacion = partes[0];
                         if(partes.length < 2){
                             System.out.println("[WM_Central] La alerta ha sido mal formada: " + registro.value());
-                            WM_Central.registrarErrores("ERROR",  id_estacion, "KafkaAlertas_Thread", " ", "La alerta ha sido mal formada");
+                            WM_Central.registrarAuditoria("ERROR", "ALERTA_CLIMA", "ERROR", "KafkaAlertas_Thread",
+                                id_estacion, null, " ", "La alerta ha sido mal formada");
                             continue;
                         }
 
                         //String id_estacion = partes[0];
                         String accion = partes[1];
-                        String motivo = partes[2];
+                        String motivo = "";
+                        if(partes.length > 2)
+                            motivo = partes[2];
 
                         if(accion.equals("ALERTA")){
                             System.out.println("[WM_Central] ALERTA CLIMÁTICA en: " + id_estacion + " por " + motivo);
                             WM_Central.registrarMensajes_WMW("ALERTA", id_estacion, motivo);
+                            WM_Central.registrarAuditoria("OPERACION", "ALERTA_CLIMA", "OK", "KafkaAlertas_Thread",
+                                id_estacion, null, " ", "Alerta climática recibida: " + motivo);
                             WM_Central_Thread.alertaClima(producer, id_estacion);
                         }
                         else if(accion.equals("CANCELAR")){
                             System.out.println("[WM_Central] Alerta cancelada en: " + id_estacion);
                             WM_Central.registrarMensajes_WMW("CANCELACION", id_estacion, "");
+                            WM_Central.registrarAuditoria("OPERACION", "CANCELAR_ALERTA_CLIMA", "OK", "KafkaAlertas_Thread",
+                                id_estacion, null, " ", "Alerta climática cancelada: " + motivo);
                             WM_Central_Thread.cancelarAlertaClima(producer, id_estacion);
                         }
                         else {
                             System.out.println("[WM_Central] Alerta desconocida: " + accion);
-                            WM_Central.registrarErrores("ERROR", id_estacion, "KafkaAlertas_Thread", " ", "Acción de alerta desconocida: " + accion);
+                            WM_Central.registrarAuditoria("ERROR", "ALERTA_CLIMA", "ERROR", "KafkaAlertas_Thread",
+                                    id_estacion, null, " ", "Alerta desconocida");
                         }
                     }
                 }

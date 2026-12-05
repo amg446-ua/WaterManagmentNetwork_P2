@@ -73,7 +73,7 @@ public class WM_Central{
         String sql = "CREATE TABLE IF NOT EXISTS auditoria (" +
         "id INTEGER PRIMARY KEY AUTOINCREMENT, " +
         "fecha TEXT DEFAULT (datetime('now', 'localtime')), " + 
-        "tipo TEXT, origen TEXT, estacion_id TEXT, ip TEXT, detalle TEXT" + 
+        "tipo TEXT, origen TEXT, estacion_id TEXT, ip TEXT, detalle TEXT, " + 
         "accion TEXT DEFAULT 'ERROR', resultado TEXT DEFAULT 'ERROR', operario_id TEXT)";
 
         try(var conn = DriverManager.getConnection(url); var stmt = conn.createStatement()){
@@ -99,11 +99,10 @@ public class WM_Central{
         }
     }
 
-    public static void registrarErrores(String tipo, String estacion_id, String origen, String ip, String detalle){
-        String url = WM_Central_Thread.URL_BD;
+    public static synchronized void registrarErrores(String tipo, String estacion_id, String origen, String ip, String detalle){
         String sql = "INSERT INTO auditoria (tipo, estacion_id, origen, ip, detalle) VALUES (?, ?, ?, ?, ?)";
 
-        try(var conn = DriverManager.getConnection(url); var pstmt = conn.prepareStatement(sql)){
+        try(var conn = DriverManager.getConnection(WM_Central_Thread.URL_BD); var pstmt = conn.prepareStatement(sql)){
             pstmt.setString(1, tipo);
             pstmt.setString(2, estacion_id);
             pstmt.setString(3, origen);
@@ -111,7 +110,25 @@ public class WM_Central{
             pstmt.setString(5, detalle);
             pstmt.executeUpdate();
         }catch(SQLException e){
-            System.err.println("Error insertando los valores en la tabla errores: " + e.getMessage());
+            System.err.println("Error insertando los valores en la tabla auditoria: " + e.getMessage());
+        }
+    }
+
+    public static synchronized void registrarAuditoria(String tipo, String accion, String resultado, String origen, String estacion_id, String operario_id, String ip, String detalle){
+        String sql = "INSERT INTO auditoria (tipo, accion, resultado, origen, estacion_id, operario_id, ip, detalle) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
+
+        try(var conn = DriverManager.getConnection(WM_Central_Thread.URL_BD); var pstmt = conn.prepareStatement(sql)){
+            pstmt.setString(1, tipo);
+            pstmt.setString(2, accion);
+            pstmt.setString(3, resultado);
+            pstmt.setString(4, origen);
+            pstmt.setString(5, estacion_id);
+            pstmt.setString(6, operario_id);
+            pstmt.setString(7, ip);
+            pstmt.setString(8, detalle);
+            pstmt.executeUpdate();
+        }catch(SQLException e){
+            System.err.println("Error insertando en la tabla auditoria: " + e.getMessage());
         }
     }
 
