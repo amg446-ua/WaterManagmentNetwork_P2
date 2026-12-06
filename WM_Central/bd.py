@@ -112,3 +112,13 @@ def obtener_mensajes_wmw(limite=50):
     conexion.close()
     
     return [{"id": fila[0], "fecha": fila[1], "tipo": fila[2], "estacion_id": fila[3], "detalle": fila[4]} for fila in filas]
+
+
+def obtener_auditoria(limite=50):
+    conexion = sqlite3.connect(DB_PATH)
+    
+    filas = conexion.execute("SELECT id, fecha, tipo, accion, resultado, origen, estacion_id, operario_id, ip, detalle FROM auditoria ORDER BY id DESC LIMIT ?", (limite,)).fetchall()
+
+    conexion.close()
+    
+    return [{"id": f[0], "fecha": f[1], "tipo": f[2], "accion": f[3], "resultado": f[4], "origen": f[5], "estacion_id": f[6], "operario_id": f[7], "ip": f[8], "detalle": f[9]} for f in filas]

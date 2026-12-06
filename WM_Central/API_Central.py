@@ -104,3 +104,7 @@ def get_errores_central(limite: int = 50):
 @app.get("/wmw/mensajes")
 def get_mensajes_wmw(limite: int = 50):
     return bd.obtener_mensajes_wmw(min(limite, 500))
+
+@app.get("/auditoria")
+def get_mensajes_auditoria(limite: int = 50):
+    return bd.obtener_auditoria(min(limite, 500))
