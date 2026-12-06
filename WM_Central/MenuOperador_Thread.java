@@ -192,15 +192,9 @@ public class MenuOperador_Thread extends Thread {
                         } else if(WM_Central_Thread.buscarEstadoID_BBDD(id).equals("DESACTIVADA")){
                             System.out.println("[WM_Central] ERROR: la estación " + id + " está DESACTIVADA");
                             WM_Central.registrarAuditoria("ERROR", "REGAR_WS", "ERROR", "MenuOperador_Thread",
-                                            id, null, " ", "ERROR: la estación " + id + " está desacivada");
+                                            id, null, " ", "La estación " + id + " está desacivada");
                         } else {
-                            /*
-                            String mensaje = id + "#INICIAR_RIEGO";
-                            producer.send(new ProducerRecord<>("ordenes-central", mensaje));
-                            producer.flush();
-                            SysteWM_Central.registrarAuditoria("ERROR", "REGAR_WS", "ERROR", "MenuOperador_Thread",
-                                            id, null, " ", "ERROR: la estación " + id + " está desacivada");m.out.println("[WM_Central] Orden de inicio de riego enviada a " + id);
-                            */
+                            
                             if (WM_Central_Thread.enviarOrden(producer, id, "INICIAR_RIEGO")) {
                                 System.out.println("[WM_Central] Orden de inicio de riego enviada a " + id);
                                 WM_Central.registrarAuditoria("OPERACION", "REGAR_WS", "OK", "MenuOperador_Thread",
@@ -215,7 +209,7 @@ public class MenuOperador_Thread extends Thread {
                         if (WM_Central_Thread.buscarEstadoID_BBDD(id) == null) {
                             System.out.println("[WM_Central] ERROR: la estación " + id + " no existe en la BBDD.");
                             WM_Central.registrarAuditoria("ERROR", "REVOCACION_CLAVE", "ERROR", "MenuOperador_Thread",
-                                            id, null, " ", "ERROR: la estación no existe en la bbdd");
+                                            id, null, " ", "La estación no existe en la bbdd");
                         } else {
                             WM_Central_Thread.revocarClaves(id);
                             System.out.println("[WM_Central] Claves de " + id + " restauradas. La estación queda FUERA_DE_SERVICIO hasta que se reautentique.");

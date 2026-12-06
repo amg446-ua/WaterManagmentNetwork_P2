@@ -4,6 +4,7 @@ from kafka.errors import NoBrokersAvailable, KafkaError
 import threading
 import sys
 import time
+import socket
 
 FORMAT = "utf-8"
 
@@ -21,6 +22,15 @@ ultimo_resumen = {}
 resultado_pendiente = threading.Event()
 estacion_pendiente_fichero = None
 
+
+def obtener_ip_local():
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect(("8.8.8.8", 80))
+            return s.getsockname()[0]
+    except OSError:
+        return"IP Desconocida"
+    
 def escuchar_respuestas(id_operario):
     global estacion_activa, consumer_respuestas, resultado_pendiente_op1, estacion_pendiente_op1
 
@@ -119,8 +129,8 @@ def procesar_fichero(ruta, id_operario):
 
         estacion_pendiente_fichero = id_estacion
         resultado_pendiente.clear()
-
-        mensaje = f"{id_operario}#{id_estacion}"
+        ip = obtener_ip_local()
+        mensaje = f"{id_operario}#{id_estacion}#{ip}"
         producer.send("peticiones-riego", mensaje.encode(FORMAT))
         producer.flush()
         print(f"[WM_FO] (fichero) Petición enviada: {mensaje}")
@@ -211,7 +221,8 @@ def main():
                     id_estacion = input("ID de la estación a regar: ")
                     estacion_pendiente_op1 = id_estacion
                     resultado_pendiente_op1.clear()
-                    mensaje = f"{id_operario}#{id_estacion}"
+                    ip = obtener_ip_local()
+                    mensaje = f"{id_operario}#{id_estacion}#{ip}"
                     producer.send('peticiones-riego', mensaje.encode(FORMAT))
                     producer.flush()
                     print(f"[WM_FO] Petición enviada: {mensaje}")
