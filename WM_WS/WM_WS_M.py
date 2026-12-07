@@ -181,9 +181,14 @@ def atender_engine(conn, MENSAJE):
                 break
 
             else:
-                # Mensaje esperado: OK | OK#REGANDO#caudal#volumen | OK#FIN#volumen_total
-                if respuesta == "OK":
-                    print(f"[WM_WS_M] Health Check: OK")
+                # Mensaje esperado: OK | OK#REGANDO#caudal#volumen | OK#FIN#volumen_total            
+                """
+                Lo quitamos para poder ver bien el menú.
+                """
+                #if respuesta == "OK":
+                    #print(f"[WM_WS_M] Health Check: OK")
+                    
+                    
                 trama = respuesta.split("#")
 
                 if len(trama) > 1 and trama[1] == "REGANDO":
@@ -412,6 +417,102 @@ def generar_fichero(estacion_id, cred):
     file.write(cred)
     file.close()
 
+CERTIFICADO = "../certs/cert.pem"
+def darAltaEstacion(estacion_id, ubicacion, direccion):
+    try:
+        respuesta = requests.post("https://localhost:8443/estaciones/",
+                                json={"id": estacion_id, "ubicacion": ubicacion, "direccion": direccion},
+                                verify=CERTIFICADO,
+                                timeout=5)
+        
+        if respuesta.status_code == 409:
+            print("La estación ya está registrada")
+            return False
+        
+        respuesta.raise_for_status()
+        credencial = respuesta.json()["credencial"]
+        
+        with open(f"credencial-{estacion_id}.txt", "w") as f:
+            f.write(credencial)
+        os.chmod(f"credencial-{estacion_id}.txt", 0o600)
+        print("La estación se ha dado de alta correctamente")
+        return True
+    except RequestException as e:
+        print(f"Error en la petición: {e}")
+
+def darBajaEstacion(estacion_id):
+    credencial = ""
+    try:
+        with open(f"credencial-{estacion_id}.txt") as f:
+            credencial = f.read().strip()
+    except FileNotFoundError:
+        credencial = None
+        
+        
+    if credencial is None:
+        print(f"No hay credencial guardada para: {estacion_id}")
+        return False
+    
+    try:
+        respuesta = requests.delete(f"https://localhost:8443/estaciones/{estacion_id}",
+                                    headers={"X-credencial": credencial},
+                                    verify=CERTIFICADO,
+                                    timeout=5)
+        respuesta.raise_for_status()
+        os.remove(f"credencial-{estacion_id}.txt")
+        print(f"La estación: {estacion_id} se ha dado de baja correctamente")
+        return True
+    except RequestException as e:
+        print(f"Error en la petición: {e}")
+        return False
+
+def autenticarEstacion(estacion_id):
+    credencial = ""
+    try:
+        with open(f"credencial-{estacion_id}.txt") as f:
+            credencial = f.read().strip()
+    except FileNotFoundError:
+        credencial = None
+    
+    if credencial is None:
+        print(f"La estación: {estacion_id} no está dada de alta")
+        return None
+    
+    try:
+        respuesta = requests.post(f"https://localhost:8443/estaciones/{estacion_id}/autenticar",
+                                    headers={"X-Credencial": credencial},
+                                    verify=CERTIFICADO,
+                                    timeout=5)
+        respuesta.raise_for_status()
+        print(f"La estación {estacion_id} ha sido autenticada correctamente")
+        return credencial
+    except RequestException as e:
+        print(f"Error en al petición: {e}")
+        return None
+    
+def menu(estacion_id, ubicacion, direccion):
+    while True:
+        print("1. ALTA\n")
+        print("2. BAJA\n")
+        print("3. AUTENTICACIÓN\n")
+        print("4. Salir\n")
+        try:
+            op = int(input("Opción: "))
+        except ValueError:
+            print("Opción inválida")
+            continue
+
+        if op == 1:
+            darAltaEstacion(estacion_id, ubicacion, direccion)
+        if op == 2:
+            darBajaEstacion(estacion_id)
+        if op == 3:
+            credencial = autenticarEstacion(estacion_id)
+            if credencial is not None:
+                return credencial
+        elif op == 4:
+            return None
+
 ##########################################################
 #                           MAIN                         #
 ##########################################################
@@ -474,15 +575,11 @@ def main():
         ubicacion = tramos[2]
         direccion = tramos[3]
         
-        credencial = leer_documento_credencial(estacion_id)
+        credencial = menu(estacion_id, ubicacion, direccion)
         
         if credencial is None:
-            print("No se pudo obtener la credencial. Registrando en WM_Registry")
-            credencial = registrar_estacion(estacion_id, direccion, ubicacion)
-            if credencial is None:
-                print("[WM_WS_M] No se pudo obtener la credencial")
-                return
-            generar_fichero(estacion_id, credencial)        
+            print("[WM_WS_M] No se ha podido conectar con Central")
+            return
         
         
         # Hilo donde hace de cliente con el servidor WM_Central
