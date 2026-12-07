@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WM</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <h1>Water Management</h1>
+
+    <h2>Estaciones</h2>
+    <table>
+        <thead>
+            <tr><th>ID</th><th>Estado</th><th>Registrada</th><th>Token</th><th>Operario</th><th>Ubicación</th></tr>
+        </thead>
+        <tbody id="tabla-estaciones"></tbody>
+    </table>
+
+    <h2>Operarios</h2>
+    <table>
+        <thead>
+            <tr><th>ID</th><th>Nombre</th><th>Estado</th><th>Estacion</th></tr>
+        </thead>
+        <tbody id="tabla-operarios"></tbody>
+    </table>
+
+    <h2>Clima</h2>
+    <table>
+        <thead>
+            <tr><th>ID</th><th>Ciudad</th><th>Descripcion</th><th>Temperatura</th><th>Alerta</th></tr>
+        </thead>
+        <tbody id="tabla-climas"></tbody>
+    </table>
+
+    <h2>Errores</h2>
+    <table>
+        <thead>
+            <tr><th>Fecha</th><th>Tipo</th><th>Acción</th><th>Estación</th><th>Operario</th><th>IP</th><th>Detalle</th></tr>
+        </thead>
+        <tbody id="tabla-errores"></tbody>
+    </table>
+
+    <h2>Mensajes WM_W</h2>
+    <table>
+        <thead>
+            <tr><th>Fecha</th><th>Tipo</th><th>Estacion</th><th>Detalle</th></tr>
+        </thead>
+        <tbody id="tabla-mensajesWMW"></tbody>
+    </table>
+    <script>
+        async function cargarEstaciones(){
+            const respuesta = await fetch("/api/estaciones");
+            const estaciones = await respuesta.json();
+
+            if(!Array.isArray(estaciones)){
+                return;
+            }
+            const tbody = document.getElementById("tabla-estaciones");
+            tbody.innerHTML = "";
+
+            for(const e of estaciones){
+                tbody.innerHTML += `<tr>
+                                    <td>${e.id}</td>
+                                    <td>${e.estado}</td>
+                                    <td>${e.registrada ? "Sí" : "No"}</td>
+                                    <td>${e.token ? "Sí" : "No"}</td>
+                                    <td>${e.operario_actual ?? "-"}</td>
+                                    <td>${e.ubicacion}</td>
+                                    </tr>`;
+            }
+        }
+
+        async function cargarOperarios(){
+            const respuesta = await fetch("/api/operarios");
+            const operarios = await respuesta.json();
+
+            if(!Array.isArray(operarios)){
+                return;
+            }
+
+            const tbody = document.getElementById("tabla-operarios");
+
+            tbody.innerHTML = "";
+
+            for(const o of operarios){
+                tbody.innerHTML += `<tr>
+                                    <td>${o.id}</td>
+                                    <td>${o.nombre}</td>
+                                    <td>${o.estado}</td>
+                                    <td>${o.estacion_actual ?? "-"}</td>
+                                    </tr>`;
+            }
+        }
+
+        async function cargarClima(){
+            const respuesta = await fetch("/api/clima");
+            const climas = await respuesta.json();
+
+            if(!Array.isArray(climas)){
+                return;
+            }
+
+            const tbody = document.getElementById("tabla-climas");
+
+            tbody.innerHTML = "";
+
+            for(const c of climas){
+                tbody.innerHTML += `<tr>
+                                    <td>${c.id}</td>
+                                    <td>${c.ciudad}</td>
+                                    <td>${c.descripcion}</td>
+                                    <td>${c.temperatura}</td>
+                                    <td>${c.alerta ? "ACTIVA" : "NO"}</td>
+                                    </tr>`;
+            }
+        }
+
+        async function cargarErroes(){
+            const respuesta = await fetch("/api/errores?limite=20");
+            const errores = await respuesta.json();
+
+            if(!Array.isArray(errores)){
+                return;
+            }
+
+            const tbody = document.getElementById("tabla-errores");
+
+            tbody.innerHTML = "";
+
+            for(const e of errores){
+                tbody.innerHTML += `<tr>
+                                    <td>${e.fecha}</td>
+                                    <td>${e.tipo}</td>
+                                    <td>${e.accion}</td>
+                                    <td>${e.estacion_id ?? "-"}</td>
+                                    <td>${e.operario_id ?? "-"}</td>
+                                    <td>${e.ip}</td>
+                                    <td>${e.detalle}</td>
+                                    </tr>`;
+            }
+        }
+
+        async function cargarMensajesWMW(){
+            const respuesta = await fetch("/api/wmw/mensajes?limite=20");
+            const mensajes = await respuesta.json();
+
+            if(!Array.isArray(mensajes)){
+                return;
+            }
+
+            const tbody = document.getElementById("tabla-mensajesWMW");
+
+            tbody.innerHTML = "";
+
+            for(const m of mensajes){
+                tbody.innerHTML += `<tr>
+                                    <td>${m.fecha}</td>
+                                    <td>${m.tipo}</td>
+                                    <td>${m.estacion_id}</td>
+                                    <td>${m.detalle}</td>
+                                    </tr>`;
+            }
+        }
+
+        cargarEstaciones();
+        cargarOperarios();
+        cargarClima();
+        cargarErroes();
+        cargarMensajesWMW();
+        setInterval(cargarEstaciones, 3000);
+        setInterval(cargarOperarios, 3000);
+        setInterval(cargarClima, 3000);
+        setInterval(cargarErroes, 3000);
+        setInterval(cargarMensajesWMW, 3000);
+    </script>
+</body>
+</html>
