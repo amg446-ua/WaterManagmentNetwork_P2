@@ -11,6 +11,7 @@ import requests
 from  requests.exceptions import RequestException
 from crypto import autenticacion_estacion, descencriptar_clave_sesion, encriptar_text, descencriptar_text
 import hashlib
+import ssl
 
 FORMAT = "utf-8"
 HEADER = 1024
@@ -70,8 +71,11 @@ def hilo_cliente_central(estacion_id, credencial, ADDR):
             evento_reautenticar.clear()
             revocada = False
         try:
-            cliente = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-
+            #cliente = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            context = ssl.create_default_context(cafile=CERTIFICADO)
+            cliente = context.wrap_socket(sock, server_hostname=ADDR[0])
+            
             cliente.connect(ADDR)
             print(f"Establecida conexión en [{ADDR}]")
 

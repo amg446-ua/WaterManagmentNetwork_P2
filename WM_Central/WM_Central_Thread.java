@@ -35,7 +35,7 @@ public class WM_Central_Thread extends Thread {
 
     private Socket skCliente;
     private String broker;
-    private SecretKey claveSesion = null;
+    private volatile SecretKey claveSesion = null;
     private String idEstacion = null;
 
     // Mapa para almacenar los latches de espera por ID de estación
@@ -508,11 +508,16 @@ public class WM_Central_Thread extends Thread {
 
         try{
             Cadena = this.leeSocket(skCliente, Cadena);
+
+            if(Cadena == null){
+                skCliente.close();
+                return;
+            }
             String[] partes = this.splitear(Cadena);
 
             if(!validarCadena(partes)){
                 respuesta = "STATUS#ERROR#Formato de trama invalido";
-                System.out.println("Trama invalida recibida: " + Cadena);
+                //System.out.println("Trama invalida recibida: " + Cadena);
                 WM_Central.registrarAuditoria("SEGURIDAD", "AUTENTICACION_WS", "ERROR", "WM_Central_Thread",
                     " ", null, skCliente.getInetAddress().getHostAddress(), "Trama de registro con formato inválido");
                 this.escribirSocket(skCliente, respuesta);

@@ -1,8 +1,13 @@
+import java.io.FileInputStream;
 import java.net.*;
 import java.util.*;
+
+import javax.net.ssl.*;
+import java.io.*;
 import java.sql.Driver;
 import java.sql.DriverManager;
 import java.sql.SQLException;
+import java.security.KeyStore;
 
 public class WM_Central{
 
@@ -222,7 +227,27 @@ public class WM_Central{
         }
     }
 
-    
+    public static SSLServerSocket crearSocketSeguro(int puerto) throws Exception{
+        String rutaP12 = "../certs/central.p12";
+        char[] password = System.getenv("CONTRA").toCharArray();
+        
+        // Cargamos archivo .p12 en el KeyStore
+        KeyStore keyStore = KeyStore.getInstance("PKCS12");
+        try(FileInputStream fis = new FileInputStream(rutaP12)){
+            keyStore.load(fis, password);
+        }
+
+        // Inicializamos el KeyManagerFactory con el KeyStore
+        KeyManagerFactory kmf = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
+        kmf.init(keyStore, password);
+
+        // Configuramos el contexto SSL/TLS (Recomendable TLSv1.3 o TLSv1.2)
+        SSLContext sslContext = SSLContext.getInstance("TLSv1.3");
+        sslContext.init(kmf.getKeyManagers(), null, null);
+
+        return (SSLServerSocket) sslContext.getServerSocketFactory().createServerSocket(puerto);
+        
+    }
 
     public static void main(String args[]){
 
@@ -249,7 +274,8 @@ public class WM_Central{
             createAuditoriaTable();
             createWMWTable();
 
-            ServerSocket skServidor = new ServerSocket(Integer.parseInt(puerto_Servidor));
+            //ServerSocket skServidor = new ServerSocket(Integer.parseInt(puerto_Servidor));
+            ServerSocket skServidor = crearSocketSeguro(Integer.parseInt(puerto_Servidor));
             System.out.println("Escucho el puerto " + puerto_Servidor);
 
             new KafkaConsumer_Thread(broker).start();
