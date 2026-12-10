@@ -26,6 +26,7 @@ OPCIONES_MENU = {
     "BLOQUEAR": "1",
     "ACTIVAR": "2",
     "INICIAR_RIEGO": "3",
+    "REVOCAR_CLAVE": "4",
 }
 
 # Textos que imprime el propio menú; se quitan de la respuesta que ve el usuario
@@ -34,10 +35,12 @@ TEXTOS_MENU = (
     "1) Bloquear una WS",
     "2) Activar una WS",
     "3) Iniciar riego en una WS",
+    "4) Revocar clave",
     "Opción:",
     "ID de la estación a bloquear (o 'TODAS' para todas):",
     "ID de la estación a activar (o 'TODAS' para todas):",
     "ID de la estación para ordenar riego:",
+    "ID de la estación a revocar:",
 )
 
 central = None

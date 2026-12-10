@@ -203,7 +203,7 @@ public class MenuOperador_Thread extends Thread {
                         }
                     }
                     else if(opcion.equals("4")){
-                        System.out.println("ID de la estación a restaurar: ");
+                        System.out.println("ID de la estación a revocar:");
                         String id = sc.nextLine();
 
                         if (WM_Central_Thread.buscarEstadoID_BBDD(id) == null) {
