@@ -17,3 +17,7 @@ ENV PYTHONUNBUFFERED=1
 RUN javac -cp "lib/*" -d out src/*.java
 
 RUN pip install --no-cache-dir flask
+
+COPY Docker/front/start.sh .
+RUN chmod +x start.sh
+CMD ["./start.sh"]

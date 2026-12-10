@@ -9,4 +9,6 @@ python3 -m uvicorn API_Central:app --host 0.0.0.0 --port "${PORT:-8000}" &
 
 python3 -m uvicorn WM_Registry:app --host 0.0.0.0 --port 8443 --ssl-keyfile /app/certs/key.pem --ssl-certfile /app/certs/cert.pem &
 
-exec java -cp "out:lib/*" WM_Central "${CENTRAL_PORT:-5000}" "${KAFKA_BROKER:-kafka:9092}"
+# Panel de Central (Release 1): WM_Front arranca WM_Central vía WM_Proceso
+cd /app/WM_Central
+exec python3 WM_Front.py "${FRONT_PORT:-8080}" "${CENTRAL_PORT:-5000}" "${KAFKA_BROKER:-kafka:9092}"
