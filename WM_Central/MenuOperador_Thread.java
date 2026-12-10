@@ -219,7 +219,10 @@ public class MenuOperador_Thread extends Thread {
                         System.out.println("Opción no reconocida");
                     }
                 }
-            } catch (Exception e) {
+            }catch(java.util.NoSuchElementException e){
+                System.out.println("[WM_Central] Sin entrada estándar: menú del operador desactivado");
+                return;
+            }catch (Exception e) {
                 System.err.println("[WM_Central] Imposible conectar con Kafka: " + e.getMessage() + ". Reintentando en 3 s...");
                 try { Thread.sleep(3000); } catch (InterruptedException ie) { Thread.currentThread().interrupt(); }
             }

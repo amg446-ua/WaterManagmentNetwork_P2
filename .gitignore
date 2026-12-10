@@ -20,3 +20,7 @@ credencial-*.txt
 WM_Central/lib/jbcrypt-0.4.jar
 ciudades.txt
 node_modules/
+.git
+certs
+data
+env

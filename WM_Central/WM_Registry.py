@@ -10,7 +10,7 @@ app = FastAPI(
     version = "0.1.0"
 )
 
-DB_PATH = os.getenv("DB_PATH", "registry.db")
+#DB_PATH = os.getenv("DB_PATH", "registry.db")
 
 class Estacion(BaseModel):
     id: str

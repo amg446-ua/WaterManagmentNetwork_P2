@@ -4,16 +4,18 @@ const fs = require("fs");
 const bodyParser = require("body-parser");
 const path = require("path");
 
-const port = 8888;
+const port = process.env.PORT || 8888;
+const API_HOST = process.env.API_HOST || "localhost";
+const API_PORT = process.env.API_PORT || 8000;
 
 function llamarAPI(ruta) {
     return new Promise((resolve, reject) => {
         const options = {
-            hostname: "localhost",
-            port: 8000,
+            hostname: API_HOST,
+            port: API_PORT,
             path: ruta,
             method: "GET",
-            ca: fs.readFileSync("../certs/cert.pem"),
+            ca: process.env.CA_FILE ? fs.readFileSync(process.env.CA_FILE) : undefined,
         };
         let cuerpo = "";
         const req = https.request(options, res => {
@@ -114,13 +116,16 @@ appSD.get("/api/auditoria", async (req, res) => {
     
 })
 
-https.createServer(
-    {
-        key: fs.readFileSync("../certs/key.pem"),
-        cert: fs.readFileSync("../certs/cert.pem"),
-    },
-    appSD
-).listen(port, () => {
-    console.log("https API Server listening: " + port)
-});
+if (process.env.KEY_FILE && process.env.CERT_FILE) {
+    https.createServer({
+        key: fs.readFileSync(process.env.KEY_FILE),
+        cert: fs.readFileSync(process.env.CERT_FILE),
+    }, appSD).listen(port, () => {
+        console.log("https server listening: " + port);
+    });
+} else {
+    appSD.listen(port, () => {
+        console.log("http server listening: " + port);
+    });
+}
 

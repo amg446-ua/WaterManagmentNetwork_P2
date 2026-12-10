@@ -27,6 +27,7 @@ bloqueada = False
 claveSesion = None
 revocada = False
 evento_reautenticar = threading.Event()
+lock_envio = threading.Lock()
 
 def enviar_utf(sock, texto):
     clave = claveSesion
@@ -34,7 +35,9 @@ def enviar_utf(sock, texto):
         texto = encriptar_text(texto, clave)
     datos = texto.encode(FORMAT)
     header = struct.pack('>H', len(datos))
-    sock.sendall(header + datos)
+    #sock.sendall(header + datos)
+    with lock_envio:
+        sock.sendall(header + datos)
 
 def recibir_exacto(sock, n):
     datos = b""
@@ -70,6 +73,7 @@ def hilo_cliente_central(estacion_id, credencial, ADDR):
             evento_reautenticar.wait()
             evento_reautenticar.clear()
             revocada = False
+        cliente = None
         try:
             #cliente = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
             sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -122,7 +126,8 @@ def hilo_cliente_central(estacion_id, credencial, ADDR):
         except Exception as e:
             print(f"[WM_WS_M] Error en canal con [WM_Central]: {e}")
         finally:
-            cliente.close()
+            if cliente:
+                cliente.close()
             sock_central = None
             claveSesion = None
             time.sleep(3)
@@ -363,13 +368,17 @@ def escuchar_ordenes(MENSAJE):
 ##################################################################################
 ##################################################################################
 
+REGISTRY_URL = os.getenv("REGISTRY_URL", "https://localhost:8443")
+CERTIFICADO = os.getenv("CERT_REGISTRY", "../certs/cert.pem")
+
+"""
 def registrar_estacion(estacion_id, direccion, ubicacion):
-    endpoint = "https://localhost:8443"
+    #endpoint = "https://localhost:8443"
     certificado  = "../certs/cert.pem"
     
     datos = {"id": estacion_id, "direccion": direccion, "ubicacion": ubicacion}
     try:
-        peticion = requests.post(f"{endpoint}/estaciones", json=datos, verify=certificado, timeout=5)
+        peticion = requests.post(f"{REGISTRY_URL}/estaciones", json=datos, verify=certificado, timeout=5)
     except (RequestException, OSError) as e:
         print(f"[WM_WS_M]: No se pudo conectar con WM_Registry: {e}")
         return None
@@ -381,11 +390,11 @@ def registrar_estacion(estacion_id, direccion, ubicacion):
     return None
 
 def eliminar_estacion(estacion_id, credencial):
-    endpoint = "https://localhost:8443"
+    #endpoint = "https://localhost:8443"
     certificado  = "../certs/cert.pem"
     
     try:
-        peticion = requests.delete(f"{endpoint}/estaciones/{estacion_id}",
+        peticion = requests.delete(f"{REGISTRY_URL}/estaciones/{estacion_id}",
                                     headers={"x-credencial": credencial}, verify=certificado, timeout=5)
     except (RequestException, OSError) as e:
         print(f"[WM_WS_M]: No se pudo conectar con WM_Registry: {e}")
@@ -394,11 +403,11 @@ def eliminar_estacion(estacion_id, credencial):
     return peticion.status_code == 200
 
 def autenticar_estacion(estacion_id, credencial):
-    endpoint = "https://localhost:8443"
+    #endpoint = "https://localhost:8443"
     certificado  = "../certs/cert.pem"
     
     try:
-        peticion = requests.post(f"{endpoint}/estaciones/{estacion_id}/autenticar",
+        peticion = requests.post(f"{REGISTRY_URL}/estaciones/{estacion_id}/autenticar",
                                 headers={"x-credencial": credencial}, verify=certificado, timeout=5)
     
     except (RequestException, OSError) as e:
@@ -420,11 +429,11 @@ def generar_fichero(estacion_id, cred):
     file = open(os.path.join(CARPETA_CRED, f"credencial-{estacion_id}.txt"), "w")
     file.write(cred)
     file.close()
-
-CERTIFICADO = "../certs/cert.pem"
+"""
+#CERTIFICADO = "../certs/cert.pem"
 def darAltaEstacion(estacion_id, ubicacion, direccion):
     try:
-        respuesta = requests.post("https://localhost:8443/estaciones/",
+        respuesta = requests.post(f"{REGISTRY_URL}/estaciones/",
                                 json={"id": estacion_id, "ubicacion": ubicacion, "direccion": direccion},
                                 verify=CERTIFICADO,
                                 timeout=5)
@@ -458,7 +467,7 @@ def darBajaEstacion(estacion_id):
         return False
     
     try:
-        respuesta = requests.delete(f"https://localhost:8443/estaciones/{estacion_id}",
+        respuesta = requests.delete(f"{REGISTRY_URL}/estaciones/{estacion_id}",
                                     headers={"X-credencial": credencial},
                                     verify=CERTIFICADO,
                                     timeout=5)
@@ -483,7 +492,7 @@ def autenticarEstacion(estacion_id):
         return None
     
     try:
-        respuesta = requests.post(f"https://localhost:8443/estaciones/{estacion_id}/autenticar",
+        respuesta = requests.post(f"{REGISTRY_URL}/estaciones/{estacion_id}/autenticar",
                                     headers={"X-Credencial": credencial},
                                     verify=CERTIFICADO,
                                     timeout=5)
