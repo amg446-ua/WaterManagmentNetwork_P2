@@ -127,7 +127,7 @@ def atender_api():
             print(f"[WM_W] {estacion_id} {ciudad}: {temperatura} C, {clima}, alerta={alerta}")
             actualizar_clima(estacion_id, ciudad, temperatura, clima, alerta)
             
-            if estado_alertas.get(estacion_id) != alerta:
+            if estado_alertas.get(estacion_id, False) != alerta:
                 if alerta:
                     motivo = f"{temperatura} C, {clima}"
                     asunto = "ALERTA"
