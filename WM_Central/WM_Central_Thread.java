@@ -73,6 +73,7 @@ public class WM_Central_Thread extends Thread {
                 WM_Central.registrarAuditoria("SEGURIDAD", "MENSAJE_NO_DESCIFRABLE", "ERROR", "WM_Central_Thread",
                     idEstacion, null, skCliente.getInetAddress().getHostAddress(), motivo);
                 System.out.println(motivo);
+                this.escribirSocket(skCliente, "STATUS#ERROR#MENSAJE_NO_DESCIFRABLE");
                 return null;
             }
         }

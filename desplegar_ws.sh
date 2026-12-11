@@ -17,7 +17,7 @@ REGISTRY_URL=${REGISTRY_URL:-https://turntable.proxy.rlwy.net:30005}
 ) &
 
 # Monitor: en primer plano para poder usar su menú
-docker run -it --rm --name monitor-$ID -v wm-creds-$ID:/data -e REGISTRY_URL=$REGISTRY_URL \
+docker run -it --rm --name monitor-$ID -v wm-creds-$ID:/data -e REGISTRY_URL=$REGISTRY_URL -e CORROMPER_CLAVE \
     wm-ws-m $CENTRAL_HOST $CENTRAL_PORT "REGISTRO#${ID}#${CIUDAD}-Calle-${N}-03690#Calle ${N}" 0.0.0.0 6000 $KAFKA
 
 # Al salir del Monitor, paramos también su Engine (evita contenedores huérfanos)

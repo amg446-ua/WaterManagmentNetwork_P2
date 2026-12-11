@@ -62,7 +62,11 @@ def recibir_utf(sock):
     
     clave = claveSesion
     if clave is not None and sock is sock_central:
-        texto = descencriptar_text(texto, clave)
+        try:
+            texto = descencriptar_text(texto, clave)
+        except Exception:
+            print("[WM_WS_M] Imposible comunicar con WM_Central: mensajes no comprensibles (clave de sesión incorrecta)")
+            return ""
     return texto
 
 def hilo_cliente_central(estacion_id, ADDR):
@@ -97,6 +101,9 @@ def hilo_cliente_central(estacion_id, ADDR):
             if respuesta.startswith("STATUS#OK"):
                 # Obtenemos la clave de sesión y la desencriptamos
                 claveSesion = descencriptar_clave_sesion(clave_privada, respuesta.split("#")[2])
+                if os.getenv("CORROMPER_CLAVE"):
+                    claveSesion = os.urandom(32)
+                    print("[WM_WS_M] Clave de sesión alterada")
                 print("Clave de sesión recibida: ", len(claveSesion), " bytes")
                 print("Huella:", hashlib.sha256(claveSesion).hexdigest()[:8])
                 print("[WM_WS_M] Validación correcta en Central. Manteniendo conexión con [WM_Central]")
