@@ -25,8 +25,9 @@ orden_pendiente = None
 bloq = False
 bloqueada = False
 claveSesion = None
-revocada = False
-evento_reautenticar = threading.Event()
+credencial_actual = None
+evento_revocada = threading.Event()
+evento_reautenticar = threading.Event() 
 lock_envio = threading.Lock()
 
 def enviar_utf(sock, texto):
@@ -64,12 +65,15 @@ def recibir_utf(sock):
         texto = descencriptar_text(texto, clave)
     return texto
 
-def hilo_cliente_central(estacion_id, credencial, ADDR):
-    global sock_central, claveSesion, revocada
+def hilo_cliente_central(estacion_id, ADDR):
+    global sock_central, claveSesion
+    
+    revocada = False
     
     while True:
         if revocada:
-            print("[WM_WS_M] Claves revocadas por central. Escribe 'r'/'R' para su reautenticación.")
+            #print("[WM_WS_M] Claves revocadas por central. Escribe 'r'/'R' para su reautenticación.")
+            evento_revocada.set()
             evento_reautenticar.wait()
             evento_reautenticar.clear()
             revocada = False
@@ -83,7 +87,7 @@ def hilo_cliente_central(estacion_id, credencial, ADDR):
             cliente.connect(ADDR)
             print(f"Establecida conexión en [{ADDR}]")
 
-            trama, clave_privada = autenticacion_estacion(estacion_id, credencial)
+            trama, clave_privada = autenticacion_estacion(estacion_id, credencial_actual)
             
             print("Envio de autenticación de: ", estacion_id)
             enviar_utf(cliente, trama)
@@ -120,8 +124,8 @@ def hilo_cliente_central(estacion_id, credencial, ADDR):
 
             else:
                 print("[WM_WS_M] Imposible conectar con WM_Central. Reintento cada 3 segundos")
-                cliente.close()
-                sock_central = None
+                #cliente.close()
+                #sock_central = None
 
         except Exception as e:
             print(f"[WM_WS_M] Error en canal con [WM_Central]: {e}")
@@ -132,6 +136,7 @@ def hilo_cliente_central(estacion_id, credencial, ADDR):
             claveSesion = None
             time.sleep(3)
 
+    """
 def menu_monitor():
     while True:
         opcion = input().strip().lower()
@@ -140,6 +145,8 @@ def menu_monitor():
                 evento_reautenticar.set()
             else:
                 print("[WM_WS_M] No hace falta, sigues con la clave")
+    """
+
 
 def splitear(mensaje):
     tramos = mensaje.split("#")
@@ -530,7 +537,7 @@ def menu(estacion_id, ubicacion, direccion):
 #                           MAIN                         #
 ##########################################################
 def main():
-    global producer_kafka, consumer_ordenes
+    global producer_kafka, consumer_ordenes, credencial_actual
     print("#################################################################")
     if(len(sys.argv) == 7):
         IP_SERVIDOR_CENTRAL = sys.argv[1]
@@ -590,49 +597,62 @@ def main():
         
         credencial = menu(estacion_id, ubicacion, direccion)
         
+        credencial_actual = credencial
         if credencial is None:
             print("[WM_WS_M] No se ha podido conectar con Central")
             return
         
         
         # Hilo donde hace de cliente con el servidor WM_Central
-        t_client = threading.Thread(target=hilo_cliente_central, args=(estacion_id, credencial, ADDR))
+        t_client = threading.Thread(target=hilo_cliente_central, args=(estacion_id, ADDR), daemon=True)
         t_client.start()
         time.sleep(1)
             
-        t_server = threading.Thread(target=server, args=(IP_WS, PORT_WS, MENSAJE))
+        t_server = threading.Thread(target=server, args=(IP_WS, PORT_WS, MENSAJE), daemon=True)
         t_server.start()
             
-        t_ordenes = threading.Thread(target=escuchar_ordenes, args=(MENSAJE,))
+        t_ordenes = threading.Thread(target=escuchar_ordenes, args=(MENSAJE,), daemon=True)
         t_ordenes.start()
 
-        t_menu = threading.Thread(target=menu_monitor, daemon=True)
-        t_menu.start()
+        #t_menu = threading.Thread(target=menu_monitor, daemon=True)
+        #t_menu.start()
+
 
         try:
-            t_client.join()
-            t_server.join()
-            t_ordenes.join()
-        
+            while True:
+                # Esperamos a que Central revoque la clave (con timeout para que Ctrl+C funcione)
+                while not evento_revocada.wait(0.5):
+                    pass
+                evento_revocada.clear()
+
+                # Vuelve a salir el menú: ALTA / BAJA / AUTENTICACIÓN / Salir
+                credencial = menu(estacion_id, ubicacion, direccion)
+                if credencial is None:
+                    print("[WM_WS_M] Saliendo de WM_WS_M...")
+                    break
+
+                credencial_actual = credencial
+                evento_reautenticar.set()   # el hilo de Central reconecta con la nueva credencial
+
         except KeyboardInterrupt:
             print("Cierre con Ctrl + C")
 
-            if sock_central:
-                try:
-                    tramo = splitear(MENSAJE)
-                    enviar_utf(sock_central, f"ALERT#{tramo[1]}#DESCONECTADA")
-                except Exception:
-                    pass
-                sock_central.close()
+        if sock_central:
+            try:
+                tramo = splitear(MENSAJE)
+                enviar_utf(sock_central, f"ALERT#{tramo[1]}#DESCONECTADA")
+            except Exception:
+                pass
+            sock_central.close()
 
-            if conn_engine:
-                conn_engine.close()
+        if conn_engine:
+            conn_engine.close()
 
-            if producer_kafka:
-                producer_kafka.close()
+        if producer_kafka:
+            producer_kafka.close()
 
-            if consumer_ordenes:
-                consumer_ordenes.close()
+        if consumer_ordenes:
+            consumer_ordenes.close()
 
         
     else:
