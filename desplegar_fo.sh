@@ -1,10 +1,9 @@
 #!/bin/bash
-N=$1
-PUERTO_BASE=8090
-
-for i in $(seq 1 $N); do
-    ID_OPERARIO="FO-$(printf "%02d" $i)"
-    PUERTO=$((PUERTO_BASE + i))
-    docker run -d --rm --name "fo-$ID_OPERARIO" -p ${PUERTO}:${PUERTO} \
-        watermanagmentnetwork-wm-fo WM_FO_Frontend.py interchange.proxy.rlwy.net:36609 ${ID_OPERARIO} ${PUERTO}
-done
+# Uso: ./desplegar_fo.sh FO-02 8092
+ID=$1; PUERTO=$2
+if [ -z "$ID" ] || [ -z "$PUERTO" ]; then
+    echo "Uso: $0 <ID_OPERARIO> <PUERTO>"; exit 1
+fi
+KAFKA=${KAFKA:-interchange.proxy.rlwy.net:36609}
+docker run -d --rm --name "fo-$ID" -p ${PUERTO}:${PUERTO} wm-fo WM_FO_Frontend.py $KAFKA $ID $PUERTO
+echo "Operario $ID en http://localhost:$PUERTO"
