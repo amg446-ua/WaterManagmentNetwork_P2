@@ -20,7 +20,7 @@ public class WM_Central{
                     "caudal_actual REAL DEFAULT 0, " + 
                     "volumen_actual REAL DEFAULT 0, " +
                     "ubicacion TEXT, " +
-                    "credencial_hash TEXT)";
+                    "credencial_hash TEXT, token_hash TEXT, token_expira INTEGER)";
 
         try (var conn = DriverManager.getConnection(url);
             var stmt = conn.createStatement()) {

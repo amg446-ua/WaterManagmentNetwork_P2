@@ -313,20 +313,40 @@ public class WM_Central_Thread extends Thread {
         }
     }
 
-    public static boolean validarEstacion(String estacion_id, String credencial) {
-        String url = URL_BD;
-        String sql = "SELECT credencial_hash FROM aspersores WHERE id = ? AND credencial_hash IS NOT NULL";
-        try (Connection con = DriverManager.getConnection(url); PreparedStatement ps = con.prepareStatement(sql)) {
+    public static boolean validarEstacion(String estacion_id, String token) {
+        String sql = "SELECT token_hash, token_expira FROM aspersores WHERE id = ? AND token_hash IS NOT NULL";
+        try (Connection con = DriverManager.getConnection(URL_BD); PreparedStatement ps = con.prepareStatement(sql)) {
             ps.setString(1, estacion_id);
             try (ResultSet rs = ps.executeQuery()) {
                 if (!rs.next()) {
-                    return false;                      // no existe o no está registrada
+                    return false;                      // no existe o no tiene token
                 }
                 String hash = rs.getString(1).replaceFirst("^\\$2b\\$", "\\$2a\\$");
-                return BCrypt.checkpw(credencial, hash);
+                long expira = rs.getLong(2);
+                if (System.currentTimeMillis() / 1000 > expira) {
+                    return false;                      // token caducado
+                }
+                return BCrypt.checkpw(token, hash);
             }
         } catch (SQLException e) {
             System.out.println("[Central] Error validando estación: " + e.getMessage());
+            return false;
+        }
+    }
+
+    public static boolean tokenCaducado(String estacion_id, String token) {
+        String sql = "SELECT token_hash, token_expira FROM aspersores WHERE id = ? AND token_hash IS NOT NULL";
+        try (Connection con = DriverManager.getConnection(URL_BD); PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setString(1, estacion_id);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) {
+                    return false;
+                }
+                String hash = rs.getString(1).replaceFirst("^\\$2b\\$", "\\$2a\\$");
+                long expira = rs.getLong(2);
+                return BCrypt.checkpw(token, hash) && System.currentTimeMillis() / 1000 > expira;
+            }
+        } catch (SQLException e) {
             return false;
         }
     }
@@ -536,6 +556,14 @@ public class WM_Central_Thread extends Thread {
                 byte[] c_publica = Base64.getDecoder().decode(clave_publica);
 
                 // Validación de la credencial
+                if (tokenCaducado(id_estacion, credencial)) {
+                    respuesta = "STATUS#ERROR#TOKEN_CADUCADO";
+                    WM_Central.registrarAuditoria("SEGURIDAD", "AUTENTICACION_WS", "ERROR", "WM_Central_Thread",
+                        id_estacion, null, skCliente.getInetAddress().getHostAddress(), "Token caducado");
+                    this.escribirSocket(skCliente, respuesta);
+                    skCliente.close();
+                    return;
+                }
                 if(validarEstacion(id_estacion, credencial)){
                     String estado = buscarEstadoID_BBDD(partes[1]);
 

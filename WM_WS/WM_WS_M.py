@@ -121,7 +121,9 @@ def hilo_cliente_central(estacion_id, ADDR):
                         print("[WM_WS_M] Conexión cerrada por Central")
                         break
                     print(f"[WM_WS_M] Mensaje recibido de Central: {mensaje}")
-
+            elif "TOKEN_CADUCADO" in respuesta:
+                print("[WM_WS_M] El token ha caducado. Autentícate de nuevo desde el menú.")
+                revocada = True
             else:
                 print("[WM_WS_M] Imposible conectar con WM_Central. Reintento cada 3 segundos")
                 #cliente.close()
@@ -505,7 +507,7 @@ def autenticarEstacion(estacion_id):
                                     timeout=5)
         respuesta.raise_for_status()
         print(f"La estación {estacion_id} ha sido autenticada correctamente")
-        return credencial
+        return respuesta.json()["token"]
     except RequestException as e:
         print(f"Error en al petición: {e}")
         return None

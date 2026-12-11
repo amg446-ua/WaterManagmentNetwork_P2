@@ -4,6 +4,8 @@ import os
 import secrets
 import bd
 import bcrypt
+import time
+TOKEN_TTL = int(os.getenv("TOKEN_TTL_SEGUNDOS", "120"))
 
 app = FastAPI(
     title = "API de registro",
@@ -67,4 +69,7 @@ def autenticar_estacion(estacion_id: str, x_credencial: str = Header(...)):
         raise HTTPException(status_code=404, detail="La id de la estación no existe")
     if not bcrypt.checkpw(x_credencial.encode(), credencial_hasheada.encode()):
         raise HTTPException(status_code=401, detail="Las credenciales no coinciden")
-    return {"id": estacion_id, "autenticacion": True}
+    token = secrets.token_urlsafe(32)
+    expira = int(time.time()) + TOKEN_TTL
+    bd.guardar_token(estacion_id, hashear_credencial(token), expira)
+    return {"id": estacion_id, "autenticacion": True, "token": token, "expira": expira}

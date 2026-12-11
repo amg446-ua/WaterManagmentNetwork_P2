@@ -1,6 +1,6 @@
 import os
 import sqlite3
-
+import time
 DB_PATH = os.getenv("DB_PATH", "../data/WM.db")
 
 def guardar_estacion(id_estacion, ubicacion, direccion, credencial):
@@ -20,12 +20,13 @@ def guardar_estacion(id_estacion, ubicacion, direccion, credencial):
         conexion.close()
         
 def obtener_estaciones():
+    preparar_tokens()
     conexion = sqlite3.connect(DB_PATH)
     
-    filas = conexion.execute("SELECT id, estado, operario_actual, ubicacion, direccion, credencial_hash FROM aspersores").fetchall()
+    filas = conexion.execute("SELECT id, estado, operario_actual, ubicacion, direccion, credencial_hash, token_expira FROM aspersores").fetchall()
     conexion.close()
     
-    return [{"id":fila[0], "estado":fila[1], "operario_actual":fila[2], "ubicacion":fila[3], "direccion":fila[4], "registrada": bool(fila[5]), "token": bool(fila[5])} for fila in filas]
+    return [{"id":fila[0], "estado":fila[1], "operario_actual":fila[2], "ubicacion":fila[3], "direccion":fila[4], "registrada": bool(fila[5]), "token": bool(fila[6]) and fila[6] > time.time()} for fila in filas]
 
 def obtener_estacion(id_estacion):
     conexion = sqlite3.connect(DB_PATH)
@@ -122,3 +123,22 @@ def obtener_auditoria(limite=50):
     conexion.close()
     
     return [{"id": f[0], "fecha": f[1], "tipo": f[2], "accion": f[3], "resultado": f[4], "origen": f[5], "estacion_id": f[6], "operario_id": f[7], "ip": f[8], "detalle": f[9]} for f in filas]
+
+def preparar_tokens():
+    conexion = sqlite3.connect(DB_PATH)
+    columnas = [f[1] for f in conexion.execute("PRAGMA table_info(aspersores)").fetchall()]
+    if columnas:  # la tabla existe
+        if "token_hash" not in columnas:
+            conexion.execute("ALTER TABLE aspersores ADD COLUMN token_hash TEXT")
+        if "token_expira" not in columnas:
+            conexion.execute("ALTER TABLE aspersores ADD COLUMN token_expira INTEGER")
+        conexion.commit()
+    conexion.close()
+
+def guardar_token(id_estacion, token_hash, expira):
+    preparar_tokens()
+    conexion = sqlite3.connect(DB_PATH)
+    conexion.execute("UPDATE aspersores SET token_hash = ?, token_expira = ? WHERE id = ?",
+                    (token_hash, expira, id_estacion))
+    conexion.commit()
+    conexion.close()
