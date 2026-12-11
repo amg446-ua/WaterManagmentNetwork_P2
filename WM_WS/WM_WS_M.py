@@ -65,7 +65,7 @@ def recibir_utf(sock):
         try:
             texto = descencriptar_text(texto, clave)
         except Exception:
-            print("[WM_WS_M] Imposible comunicar con WM_Central: mensajes no comprensibles (clave de sesión incorrecta)")
+            print("[WM_WS_M] Mensajes con WM_Central no comprensibles")
             return ""
     return texto
 
