@@ -1,1 +1,2 @@
 WS-01=Alicante
+WS-05=Zaragoza
