@@ -48,7 +48,16 @@
         </thead>
         <tbody id="tabla-mensajesWMW"></tbody>
     </table>
+
+    <h2>Auditoría</h2>
+    <table>
+        <thead>
+            <tr><th>Fecha</th><th>Tipo</th><th>Acción</th><th>Resultado</th><th>Origen</th><th>Estación</th><th>Operario</th><th>IP</th><th>Detalle</th></tr>
+        </thead>
+        <tbody id="tabla-mensajeAuditoria"></tbody>
+    </table>
     <script>
+    
         async function cargarEstaciones(){
             const respuesta = await fetch("/api/estaciones");
             const estaciones = await respuesta.json();
@@ -163,16 +172,44 @@
             }
         }
 
+        async function cargarMensajesAuditoria(){
+            const respuesta = await fetch("/api/auditoria?limite=20");
+            const filas = await respuesta.json();
+
+            if(!Array.isArray(filas)){
+                return;
+            }
+
+            const tbody = document.getElementById("tabla-mensajeAuditoria");
+            tbody.innerHTML = "";
+
+            for(const a of filas){
+                tbody.innerHTML += `<tr>
+                                    <td>${a.fecha}</td>
+                                    <td>${a.tipo}</td>
+                                    <td>${a.accion}</td>
+                                    <td>${a.resultado}</td>
+                                    <td>${a.origen}</td>
+                                    <td>${a.estacion_id ?? ""}</td>
+                                    <td>${a.operario_id ?? ""}</td>
+                                    <td>${a.ip ?? ""}</td>
+                                    <td>${a.detalle ?? ""}</td>
+                                    </tr>`;
+            }
+        }
+
         cargarEstaciones();
         cargarOperarios();
         cargarClima();
         cargarErroes();
         cargarMensajesWMW();
+        cargarMensajesAuditoria();
         setInterval(cargarEstaciones, 3000);
         setInterval(cargarOperarios, 3000);
         setInterval(cargarClima, 3000);
         setInterval(cargarErroes, 3000);
         setInterval(cargarMensajesWMW, 3000);
+        setInterval(cargarMensajesAuditoria, 3000);
     </script>
 </body>
 </html>
