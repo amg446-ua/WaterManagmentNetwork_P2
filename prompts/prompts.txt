@@ -36,4 +36,26 @@ Un ejemplo, en la clase leeSocket: el error que muestra el catch es el que deber
 
 Lo que voy a crear es una tabla nueva para errores y otro para mensajes WM_W. Cada mensaje de error o de WM_W que se mande se almacenará en sus respectivas bases de datos. Luego mediante API_Central recopilará los mensajes para cuando lo llame Front
 
+Puedes decirme como se ejecutaba WM_W por línea de comandos?
+
+También tengo que hacer el Dockerfile de WM_W así lo he hecho yo, mira si hay errores.
+
+Modifica los desplegar_ws y fo .sh a ver como quedan al final
+
+Pero no necesito esos dockerfiles para desplegar la práctica anterior en railway? El dockerfile de front tiene que estar para desplegar el panel, se puede hacer en el mismo sitio que central-api?
+
+En la Guía de Corrección he visto que hay que hacer los tokens caducables. Puedes ayudarme?
+
+Sale sin errores en el Railway
+
+Si revoco la clave luego puedo autenticarme y eso no tendría que ser así?
+
+Pero si el token es caducable, cuando afectaría su caducidad? Cuando si se desconecta y vuelve a conectarse a central?
+
+Por que me da este error?
+
+Pero no sale en la auditoria la acción de que el token ha caducado, voy a registrarlo en esa parte para que salga
+
+Yo lo pondría en los logs, para que se vea mas explícitamente que se ha caudcado
+
 https://www.datacamp.com/es/tutorial/making-http-requests-in-python

@@ -343,6 +343,7 @@ public class WM_Central_Thread extends Thread {
                 if (!rs.next()) {
                     return false;
                 }
+                // Python genera el hash con $2b$ y jBCrypt solo entiende $2a$
                 String hash = rs.getString(1).replaceFirst("^\\$2b\\$", "\\$2a\\$");
                 long expira = rs.getLong(2);
                 return BCrypt.checkpw(token, hash) && System.currentTimeMillis() / 1000 > expira;
