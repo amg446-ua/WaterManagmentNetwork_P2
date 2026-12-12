@@ -58,4 +58,6 @@ Pero no sale en la auditoria la acción de que el token ha caducado, voy a regis
 
 Yo lo pondría en los logs, para que se vea mas explícitamente que se ha caudcado
 
+Como se mira el diff en git?
+
 https://www.datacamp.com/es/tutorial/making-http-requests-in-python
