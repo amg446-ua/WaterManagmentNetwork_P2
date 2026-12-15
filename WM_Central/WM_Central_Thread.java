@@ -69,7 +69,7 @@ public class WM_Central_Thread extends Thread {
             try{
                 return desencriptarTextoAES(claveSesion, Cadena);
             }catch(Exception e){
-                String motivo = "Mensaje no descifrable (clave incorrecta)";
+                String motivo = "Imposible conectar con " + idEstacion + ". Mensajes no comprensibles.";
                 WM_Central.registrarAuditoria("SEGURIDAD", "MENSAJE_NO_DESCIFRABLE", "ERROR", "WM_Central_Thread",
                     idEstacion, null, skCliente.getInetAddress().getHostAddress(), motivo);
                 System.out.println(motivo);
