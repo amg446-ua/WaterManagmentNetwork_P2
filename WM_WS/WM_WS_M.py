@@ -73,7 +73,7 @@ def hilo_cliente_central(estacion_id, ADDR):
     global sock_central, claveSesion
     
     revocada = False
-    
+    central_caida = False
     while True:
         if revocada:
             #print("[WM_WS_M] Claves revocadas por central. Escribe 'r'/'R' para su reautenticación.")
@@ -107,7 +107,10 @@ def hilo_cliente_central(estacion_id, ADDR):
                 print("Clave de sesión recibida: ", len(claveSesion), " bytes")
                 print("Huella:", hashlib.sha256(claveSesion).hexdigest()[:8])
                 print("[WM_WS_M] Validación correcta en Central. Manteniendo conexión con [WM_Central]")
-                
+                if central_caida:
+                    print("[WM_WS_M] Conexión con WM_Central restablecida.")
+                    central_caida = False
+                    
                 sock_central = cliente
 
                 # Si el Engine ya estaba conectado, reanunciamos su estado a Central
@@ -133,6 +136,7 @@ def hilo_cliente_central(estacion_id, ADDR):
                 revocada = True
             else:
                 print("[WM_WS_M] Imposible conectar con WM_Central. Reintento cada 3 segundos")
+                central_caida = True
                 #cliente.close()
                 #sock_central = None
 
